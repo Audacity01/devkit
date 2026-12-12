@@ -12,8 +12,7 @@ JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace t
 >
 > **Provenance:** started in March and April 2026 as six separate console apps in this repository (then named
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed
-> in the [changelog](CHANGELOG.md). That rework was done with an AI coding assistant, and its commits say so in
-> their trailers.
+> in the [changelog](CHANGELOG.md). That rework was done with an AI coding assistant.
 
 ## What it does
 
