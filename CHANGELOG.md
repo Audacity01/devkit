@@ -1,0 +1,50 @@
+# Changelog
+
+Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project uses [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - Unreleased
+
+The six console apps that made up this repository are replaced by one tool, `devkit`.
+
+### Added
+
+- The `devkit` .NET tool (NuGet package `Audacity01.DevKit`) with the `json`, `csv`, `base64`, `hash`, `url` and
+  `replace` commands. Every command reads a file or standard input, writes standard output or `-o <file>`, reports
+  errors on standard error and uses the exit codes documented in the README.
+- `hash`, ported from the HashCalculator app on the unmerged `add-hash-calculator` branch, and `url`, ported from
+  the UrlEncoder app in the unmerged pull request #5.
+- `csv stats` per-column statistics, `--json` output for `csv stats` and `url parse`, `json validate` for several
+  files at once, and `hash verify` that infers the algorithm from the digest length.
+- Native AOT binaries for win-x64, linux-x64 and osx-arm64 with a `SHA256SUMS` file, built by the release workflow.
+- Unit and in-process CLI tests, CI on Linux, Windows and macOS, and Dependabot.
+
+### Changed
+
+- Targets .NET 10. Nullable reference types, the recommended analyzers and the code style are enforced by the build.
+- `replace` lists matches and changes nothing unless `--apply` is given. Commands were renamed: `CsvConverter to-csv`
+  is `devkit csv from-json`; `Base64Tool encode-file`/`decode-file` are `devkit base64 encode`/`decode` with a path;
+  `TextReplacer replace`/`regex`/`bulk`/`preview` are one `devkit replace` command.
+- Checksums are printed with `Convert.ToHexStringLower` in `sha256sum` format, with a warning when MD5 or SHA-1 is
+  used.
+
+### Fixed
+
+- replace: an empty search string looped forever; an invalid regular expression crashed the tool; bulk replace went
+  into `.git`, `bin` and `obj`, rewrote binary files, and saved every file as UTF-8 without a byte-order mark.
+  Files were rewritten in place, so an interrupted run could leave one truncated; they are now replaced atomically.
+- csv: quoted fields containing escaped quotes or line breaks were split wrongly, values were trimmed, duplicate
+  headers overwrote each other, and short rows were silently accepted.
+- json: non-ASCII and HTML-sensitive characters were re-escaped as `\uXXXX` sequences, and the parsed document was
+  never disposed.
+- csv and json: input that is not UTF-8, such as a Windows-1252 export, had its accented characters silently
+  replaced with `U+FFFD`; it is now rejected with exit code 1.
+- base64: whole files were loaded into memory, and `check` decoded its input twice.
+- url: `build` appended query parameters after a `#fragment`, and `parse` accepted local paths such as `/api/users`
+  as `file:` URLs on Linux and macOS.
+
+### Removed
+
+- The standalone `tools/JsonFormatter`, `tools/CsvConverter`, `tools/Base64Tool` and `tools/TextReplacer` projects.
+
+[1.0.0]: https://github.com/Audacity01/devkit/releases/tag/v1.0.0

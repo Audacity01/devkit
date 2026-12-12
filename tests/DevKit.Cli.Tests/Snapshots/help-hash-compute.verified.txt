@@ -1,0 +1,12 @@
+Description:
+  Print '<digest>  <file>' lines, the format sha256sum -c reads
+
+Usage:
+  devkit hash compute [<inputs>...] [options]
+
+Arguments:
+  <inputs>  Files to hash; omit or use - to read standard input
+
+Options:
+  -a, --algorithm <md5|sha1|sha256|sha384|sha512>  Digest algorithm (default: sha256)
+  -?, -h, --help                                   Show help and usage information

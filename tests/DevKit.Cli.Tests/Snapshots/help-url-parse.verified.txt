@@ -1,0 +1,12 @@
+Description:
+  Split a URL into its parts and decode its query parameters
+
+Usage:
+  devkit url parse <url> [options]
+
+Arguments:
+  <url>  Absolute URL
+
+Options:
+  --json          Print the parts as JSON
+  -?, -h, --help  Show help and usage information

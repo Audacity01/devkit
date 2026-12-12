@@ -1,0 +1,13 @@
+Description:
+  Convert a JSON array of objects to CSV; the header is the union of all keys
+
+Usage:
+  devkit csv from-json [<input>] [options]
+
+Arguments:
+  <input>  JSON file holding an array of objects; omit or use - to read standard input
+
+Options:
+  -o, --output <file>     Write to this file instead of standard output (replaced only when the command succeeds)
+  -d, --delimiter <char>  Field delimiter: one character, or 'tab' [default: ,]
+  -?, -h, --help          Show help and usage information

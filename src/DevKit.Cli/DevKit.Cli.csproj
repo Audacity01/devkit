@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>devkit</AssemblyName>
+    <RootNamespace>DevKit.Cli</RootNamespace>
+    <!-- Catches trimming and native AOT problems at build time; release binaries publish with -p:PublishAot=true. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Lets the tool run on any newer .NET runtime the machine has, not only .NET 10. -->
+    <RollForward>Major</RollForward>
+    <!-- The CLI's messages are English; skip System.CommandLine's translated resources and the XML docs. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <PropertyGroup Label="NuGet tool package">
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>devkit</ToolCommandName>
+    <PackageId>Audacity01.DevKit</PackageId>
+    <Title>DevKit</Title>
+    <Description>One command-line tool for everyday developer chores: format and validate JSON, convert CSV and JSON (RFC 4180), Base64, file checksums, URL encoding and parsing, and a safe find-and-replace across files that is a dry run by default.</Description>
+    <PackageTags>cli;dotnet-tool;json;csv;base64;checksum;sha256;url;find-replace;native-aot</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Audacity01/devkit</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>https://github.com/Audacity01/devkit/blob/main/CHANGELOG.md</PackageReleaseNotes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevKit.Core\DevKit.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevKit.Cli.Tests" />
+  </ItemGroup>
+
+</Project>

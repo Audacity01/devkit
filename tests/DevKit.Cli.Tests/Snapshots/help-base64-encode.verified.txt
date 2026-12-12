@@ -1,0 +1,12 @@
+Description:
+  Encode bytes as one line of Base64
+
+Usage:
+  devkit base64 encode [<input>] [options]
+
+Arguments:
+  <input>  File to encode (any bytes); omit or use - to read standard input
+
+Options:
+  -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  -?, -h, --help       Show help and usage information

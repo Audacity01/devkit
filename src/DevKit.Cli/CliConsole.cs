@@ -1,0 +1,57 @@
+using System.Text;
+
+namespace DevKit.Cli;
+
+/// <summary>
+/// The standard streams a command reads and writes. Commands never touch <see cref="Console"/> directly, so tests
+/// can run the whole CLI in-process with in-memory streams.
+/// </summary>
+internal sealed class CliConsole
+{
+    /// <summary>UTF-8 without a byte-order mark: what every text output of the tool uses.</summary>
+    public static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>Gets a function that opens standard input as a byte stream.</summary>
+    public required Func<Stream> OpenStandardInput { get; init; }
+
+    /// <summary>Gets standard output as a byte stream, for binary and streamed output.</summary>
+    public required Stream StandardOutput { get; init; }
+
+    /// <summary>Gets a UTF-8 writer over <see cref="StandardOutput"/> that flushes after every write.</summary>
+    public required TextWriter Out { get; init; }
+
+    /// <summary>Gets the writer for diagnostics and errors.</summary>
+    public required TextWriter Error { get; init; }
+
+    /// <summary>Gets a value indicating whether standard input is piped or redirected rather than a terminal.</summary>
+    public required bool IsInputRedirected { get; init; }
+
+    /// <summary>Creates a console bound to the process's real standard streams.</summary>
+    public static CliConsole FromProcess()
+    {
+        var useWindowsConsole = OperatingSystem.IsWindows() && !(Console.IsOutputRedirected && Console.IsErrorRedirected);
+        if (useWindowsConsole)
+        {
+            // A Windows console shows the bytes it receives in its own code page (often 437), so UTF-8 output would
+            // turn "é" into "├⌐". With a UTF-16 OutputEncoding, .NET writes to the console with WriteConsoleW, which
+            // shows every character whatever the code page, and the console's code page is left unchanged.
+            Console.OutputEncoding = Encoding.Unicode;
+        }
+
+        var stdout = ToConsole(Console.OpenStandardOutput(), useWindowsConsole && !Console.IsOutputRedirected);
+        var stderr = ToConsole(Console.OpenStandardError(), useWindowsConsole && !Console.IsErrorRedirected);
+        return new CliConsole
+        {
+            OpenStandardInput = Console.OpenStandardInput,
+            StandardOutput = stdout,
+            Out = new StreamWriter(stdout, Utf8NoBom, bufferSize: 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" },
+            Error = new StreamWriter(stderr, Utf8NoBom) { AutoFlush = true, NewLine = "\n" },
+            IsInputRedirected = Console.IsInputRedirected,
+        };
+    }
+
+    /// <summary>Converts the tool's UTF-8 output to the UTF-16 that a Windows console stream expects.</summary>
+    private static Stream ToConsole(Stream stream, bool isWindowsConsole) => isWindowsConsole
+        ? Encoding.CreateTranscodingStream(stream, new UnicodeEncoding(bigEndian: false, byteOrderMark: false), Encoding.UTF8)
+        : stream;
+}

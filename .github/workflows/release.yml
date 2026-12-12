@@ -1,0 +1,152 @@
+name: Release
+
+# Runs when a version tag such as v1.0.0 is pushed. It attaches native binaries, the NuGet package and
+# SHA256SUMS to a GitHub release, then pushes the package to nuget.org only if a NUGET_API_KEY secret exists.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Test and pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and test
+        run: |
+          dotnet build DevKit.slnx -c Release -p:Version="${GITHUB_REF_NAME#v}"
+          dotnet test --solution DevKit.slnx -c Release --no-build
+
+      - name: Pack
+        run: dotnet pack src/DevKit.Cli -c Release --no-build -p:Version="${GITHUB_REF_NAME#v}" -o dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-package
+          path: dist/*.nupkg
+          if-no-files-found: error
+
+  native:
+    name: Native AOT (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: >-
+          dotnet publish src/DevKit.Cli -c Release -r ${{ matrix.rid }}
+          -p:PublishAot=true -p:Version="${GITHUB_REF_NAME#v}" -o publish
+
+      - name: Archive
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          name="devkit-${GITHUB_REF_NAME}-${RID}"
+          mkdir -p "staging/${name}" dist
+          cp LICENSE README.md "staging/${name}/"
+          if [[ "$RID" == win-* ]]; then
+            cp publish/devkit.exe "staging/${name}/"
+            (cd staging && 7z a -tzip "../dist/${name}.zip" "${name}" > /dev/null)
+          else
+            cp publish/devkit "staging/${name}/"
+            tar -czf "dist/${name}.tar.gz" -C staging "${name}"
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub release
+    needs: [package, native]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write SHA256SUMS
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A SemVer pre-release tag such as v1.1.0-rc.1 becomes a GitHub pre-release, not the latest release.
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "${prerelease[@]}"
+
+  nuget:
+    name: Publish to nuget.org (only when NUGET_API_KEY is set)
+    needs: github-release
+    runs-on: ubuntu-latest
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-package
+          path: dist
+
+      - uses: actions/setup-dotnet@v6
+        if: env.NUGET_API_KEY != ''
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Push the package
+        if: env.NUGET_API_KEY != ''
+        run: >-
+          dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY"
+          --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: Skip publishing
+        if: env.NUGET_API_KEY == ''
+        run: echo "::notice::NUGET_API_KEY is not set, so the package was attached to the GitHub release but not pushed to nuget.org."

@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check that no build output is committed
+        if: runner.os == 'Linux'
+        run: |
+          if git ls-files | grep -E '(^|/)(bin|obj|artifacts|TestResults)/'; then
+            echo "::error::Build output is tracked by git."
+            exit 1
+          fi
+
+      - name: Restore (NuGet audit fails on known-vulnerable packages)
+        run: dotnet restore DevKit.slnx
+
+      - name: Check formatting and code style
+        if: runner.os == 'Linux'
+        run: dotnet format DevKit.slnx --verify-no-changes --no-restore
+
+      - name: Build (warnings are errors)
+        run: dotnet build DevKit.slnx -c Release --no-restore
+
+      - name: Test with coverage (at least 85% of lines per assembly)
+        run: >-
+          dotnet test --solution DevKit.slnx -c Release --no-build
+          --coverlet --coverlet-threshold 85
+          --results-directory "${{ github.workspace }}/coverage"
+
+      - name: Write the coverage summary
+        if: runner.os == 'Linux'
+        run: |
+          dotnet tool restore
+          dotnet reportgenerator -reports:"coverage/coverage.cobertura.*.xml" -targetdir:coverage-report -reporttypes:MarkdownSummaryGithub
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: List vulnerable packages, including transitive ones
+        if: runner.os == 'Linux'
+        run: |
+          dotnet list DevKit.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q 'has the following vulnerable packages' vulnerable.txt; then
+            echo "::error::Vulnerable packages found."
+            exit 1
+          fi
+
+      - name: Pack the .NET tool
+        if: runner.os == 'Linux'
+        run: dotnet pack src/DevKit.Cli -c Release --no-build -o artifacts
+
+      - name: Upload the package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-package
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  native-aot:
+    name: Native AOT smoke test (linux-x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish a native binary (trimming and AOT warnings are errors)
+        run: dotnet publish src/DevKit.Cli -c Release -r linux-x64 -p:PublishAot=true -o publish
+
+      - name: Run the binary
+        run: |
+          set -euo pipefail
+          ./publish/devkit --version
+          echo '{"name":"café","tags":["a","b"]}' | ./publish/devkit json format
+          printf 'id,city\n1,München\n' | ./publish/devkit csv stats --json
+          ./publish/devkit url parse 'https://example.com/search?q=a+b' --json
+          printf 'hello' | ./publish/devkit hash compute \
+            | grep -qx '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  -'
+          ls -l publish/devkit

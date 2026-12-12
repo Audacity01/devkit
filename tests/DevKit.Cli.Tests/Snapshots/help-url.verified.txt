@@ -1,0 +1,14 @@
+Description:
+  Percent-encode, decode, parse and build URLs
+
+Usage:
+  devkit url [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  encode <value>             Percent-encode text for use in a URL path segment or query value
+  decode <value>             Decode percent-escapes (a + stays a +)
+  parse <url>                Split a URL into its parts and decode its query parameters
+  build <base> <parameters>  Append encoded query parameters to a URL

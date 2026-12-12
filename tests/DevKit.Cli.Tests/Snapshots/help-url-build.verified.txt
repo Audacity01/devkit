@@ -1,0 +1,12 @@
+Description:
+  Append encoded query parameters to a URL
+
+Usage:
+  devkit url build <base> [<parameters>...] [options]
+
+Arguments:
+  <base>        Base URL; an existing query and fragment are kept
+  <parameters>  Query parameters as name=value (encoded for you)
+
+Options:
+  -?, -h, --help  Show help and usage information

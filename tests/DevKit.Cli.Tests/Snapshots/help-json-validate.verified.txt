@@ -1,0 +1,11 @@
+Description:
+  Check that each input is one valid JSON document (exit code 1 if any is not)
+
+Usage:
+  devkit json validate [<inputs>...] [options]
+
+Arguments:
+  <inputs>  JSON files to check; omit or use - to read standard input
+
+Options:
+  -?, -h, --help  Show help and usage information

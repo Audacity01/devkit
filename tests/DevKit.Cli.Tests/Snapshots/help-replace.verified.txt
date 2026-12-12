@@ -1,0 +1,19 @@
+Description:
+  Find and replace text in standard input, a file or a directory tree (a dry run unless --apply is given)
+
+Usage:
+  devkit replace <find> <replacement> [<path>] [options]
+
+Arguments:
+  <find>         Text to find, or a .NET regular expression with --regex
+  <replacement>  Replacement text; with --regex, $1 and ${name} insert captured groups
+  <path>         File or directory; omit or use - to filter standard input to standard output
+
+Options:
+  -r, --regex          Treat <find> as a regular expression (^ and $ match at line breaks; 5-second timeout)
+  -i, --ignore-case    Match without regard to case
+  --include <glob>     In a directory, only touch files matching this glob, e.g. '*.cs' or 'src/**/*.json' (repeatable)
+  --exclude <glob>     In a directory, skip files or directories matching this glob (repeatable)
+  --apply              Write the changes; without it, matches are only listed
+  -o, --output <file>  For standard input or a single file: write the result to this file, leaving the input unchanged
+  -?, -h, --help       Show help and usage information

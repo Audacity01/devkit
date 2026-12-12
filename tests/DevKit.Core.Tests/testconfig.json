@@ -1,0 +1,10 @@
+{
+  "platformOptions": {
+    "Coverlet": {
+      "include": "[DevKit.Core]*",
+      "exclude": "[DevKit.Core.Tests]*",
+      "excludeByAttribute": "GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute",
+      "format": "cobertura"
+    }
+  }
+}

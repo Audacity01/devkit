@@ -1,0 +1,12 @@
+Description:
+  Encode and decode Base64, streaming any size of input
+
+Usage:
+  devkit base64 [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  encode <input>  Encode bytes as one line of Base64
+  decode <input>  Decode Base64 back to the original bytes

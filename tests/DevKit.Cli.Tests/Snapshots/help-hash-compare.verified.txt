@@ -1,0 +1,13 @@
+Description:
+  Compare two files by digest (exit code 1 if they differ)
+
+Usage:
+  devkit hash compare <first> <second> [options]
+
+Arguments:
+  <first>   First file
+  <second>  Second file
+
+Options:
+  -a, --algorithm <md5|sha1|sha256|sha384|sha512>  Digest algorithm (default: sha256)
+  -?, -h, --help                                   Show help and usage information

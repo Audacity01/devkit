@@ -1,0 +1,12 @@
+Description:
+  Decode Base64 back to the original bytes
+
+Usage:
+  devkit base64 decode [<input>] [options]
+
+Arguments:
+  <input>  Base64 text (line breaks and spaces are ignored); omit or use - to read standard input
+
+Options:
+  -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  -?, -h, --help       Show help and usage information

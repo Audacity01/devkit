@@ -1,0 +1,12 @@
+Description:
+  Remove all insignificant whitespace from JSON
+
+Usage:
+  devkit json minify [<input>] [options]
+
+Arguments:
+  <input>  JSON file; omit or use - to read standard input
+
+Options:
+  -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  -?, -h, --help       Show help and usage information

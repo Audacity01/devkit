@@ -1,0 +1,11 @@
+Description:
+  Percent-encode text for use in a URL path segment or query value
+
+Usage:
+  devkit url encode [<value>] [options]
+
+Arguments:
+  <value>  Text to encode; omit or use - to read standard input (one trailing newline is dropped)
+
+Options:
+  -?, -h, --help  Show help and usage information

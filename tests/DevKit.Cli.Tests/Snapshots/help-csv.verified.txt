@@ -1,0 +1,13 @@
+Description:
+  Convert between CSV (RFC 4180) and JSON, and summarise CSV files
+
+Usage:
+  devkit csv [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  to-json <input>    Convert CSV to a JSON array of objects keyed by the header row (values stay strings)
+  from-json <input>  Convert a JSON array of objects to CSV; the header is the union of all keys
+  stats <input>      Count rows, and per column the empty values and the longest value

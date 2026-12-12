@@ -1,0 +1,13 @@
+Description:
+  Count rows, and per column the empty values and the longest value
+
+Usage:
+  devkit csv stats [<input>] [options]
+
+Arguments:
+  <input>  CSV file with a header row; omit or use - to read standard input
+
+Options:
+  -d, --delimiter <char>  Field delimiter: one character, or 'tab' [default: ,]
+  --json                  Print the statistics as JSON
+  -?, -h, --help          Show help and usage information

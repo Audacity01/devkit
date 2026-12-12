@@ -1,0 +1,13 @@
+Description:
+  Pretty-print JSON (non-ASCII text is kept as-is, not \u-escaped)
+
+Usage:
+  devkit json format [<input>] [options]
+
+Arguments:
+  <input>  JSON file; omit or use - to read standard input
+
+Options:
+  -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  --indent <spaces>    Spaces per indentation level (0-16) [default: 2]
+  -?, -h, --help       Show help and usage information

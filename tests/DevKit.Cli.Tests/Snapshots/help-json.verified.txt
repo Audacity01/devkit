@@ -1,0 +1,13 @@
+Description:
+  Format, minify and validate JSON
+
+Usage:
+  devkit json [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  format <input>     Pretty-print JSON (non-ASCII text is kept as-is, not \u-escaped)
+  minify <input>     Remove all insignificant whitespace from JSON
+  validate <inputs>  Check that each input is one valid JSON document (exit code 1 if any is not)

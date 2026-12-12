@@ -1,0 +1,14 @@
+Description:
+  Convert CSV to a JSON array of objects keyed by the header row (values stay strings)
+
+Usage:
+  devkit csv to-json [<input>] [options]
+
+Arguments:
+  <input>  CSV file with a header row; omit or use - to read standard input
+
+Options:
+  -o, --output <file>     Write to this file instead of standard output (replaced only when the command succeeds)
+  -d, --delimiter <char>  Field delimiter: one character, or 'tab' [default: ,]
+  --compact               Write the JSON on one line
+  -?, -h, --help          Show help and usage information

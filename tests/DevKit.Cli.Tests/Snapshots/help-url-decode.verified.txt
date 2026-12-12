@@ -1,0 +1,11 @@
+Description:
+  Decode percent-escapes (a + stays a +)
+
+Usage:
+  devkit url decode [<value>] [options]
+
+Arguments:
+  <value>  Text to decode; omit or use - to read standard input (one trailing newline is dropped)
+
+Options:
+  -?, -h, --help  Show help and usage information

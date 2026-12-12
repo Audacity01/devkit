@@ -1,0 +1,13 @@
+Description:
+  Compute, verify and compare file checksums
+
+Usage:
+  devkit hash [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  compute <inputs>           Print '<digest>  <file>' lines, the format sha256sum -c reads
+  verify <input> <expected>  Check a file against a published digest (exit code 1 on a mismatch)
+  compare <first> <second>   Compare two files by digest (exit code 1 if they differ)
