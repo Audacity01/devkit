@@ -3,6 +3,14 @@
 Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `devkit uuid` generates random (version 4) or time-ordered (version 7) UUIDs, one per line. `-n/--count` prints
+  up to 10,000 at once, `--upper` and `--no-hyphens` change the format, and the version 7 UUIDs of one run are printed
+  in ascending order even when several share a millisecond.
+
 ## [1.0.0] - 2026-12-12
 
 The six console apps that made up this repository are replaced by one tool, `devkit`.
@@ -47,4 +55,5 @@ The six console apps that made up this repository are replaced by one tool, `dev
 
 - The standalone `tools/JsonFormatter`, `tools/CsvConverter`, `tools/Base64Tool` and `tools/TextReplacer` projects.
 
+[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Audacity01/devkit/releases/tag/v1.0.0

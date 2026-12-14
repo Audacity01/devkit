@@ -5,7 +5,8 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
 One .NET command-line tool, `devkit`, for everyday developer chores: format and validate JSON, convert CSV and
-JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace that previews before it writes.
+JSON, Base64, file checksums, URL encoding and parsing, UUID generation, and a find-and-replace that previews before
+it writes.
 
 > **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push; it is not on
 > nuget.org yet. The release workflow publishes it once a `NUGET_API_KEY` secret is configured.
@@ -23,6 +24,7 @@ JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace t
 - **`devkit hash`**: SHA-256 (or MD5/SHA-1/SHA-384/SHA-512) checksums in `sha256sum` format; verify a download
   against a published digest; compare two files.
 - **`devkit url`**: percent-encode and decode, parse a URL into parts, build a URL with encoded query parameters.
+- **`devkit uuid`**: generate random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time.
 - **`devkit replace`**: find and replace in stdin, a file or a directory tree. It is a dry run unless `--apply` is
   given, skips `.git`/`bin`/`obj`/`node_modules` and binary files, and keeps each file's encoding, BOM and line
   endings.
@@ -180,6 +182,30 @@ https://api.example.com/search?q=dotnet%20tools&tag=c%23#top
 
 `parse --json` prints the same parts as JSON.
 
+### UUIDs
+
+```console
+$ devkit uuid
+a2f890ff-6e72-42f3-a27a-f69a153fa838
+$ devkit uuid --version 7 --count 3
+01a27312-ee41-795d-834a-69cbdf3d2861
+01a27312-ee41-7d18-9673-fc75aff3d225
+01a27312-ee41-7e34-bb18-a6c9c12e1d85
+$ devkit uuid -n 2 --upper --no-hyphens
+DC1D8502B2BA419B9AF1B0C98CF63450
+8591A32382B7431EA8E00AA826F719E3
+$ devkit uuid --count 0
+error: '0' is not a valid count: use a whole number from 1 to 10000.
+Run 'devkit uuid --help' for usage.
+```
+
+`-v/--version 4` (the default) is 122 random bits. `--version 7` starts with a 48-bit Unix timestamp in milliseconds
+(`01a27312-ee41` above), so the values sort by creation time; as database keys, new rows go to the end of an index
+instead of a random page. The UUIDs of one run come out in ascending order, even when several share a millisecond.
+`-n/--count` takes 1 to 10000, and the output is lowercase with hyphens unless `--upper` or `--no-hyphens` is given.
+UUIDs are identifiers, not secrets: do not use them as access tokens, and note that a version 7 UUID shows when it
+was made.
+
 ### Find and replace
 
 ```console
@@ -223,11 +249,11 @@ refused.
 flowchart LR
     shell(["shell or script"]) -- "arguments, stdin" --> parse
     subgraph cli ["DevKit.Cli (the devkit executable)"]
-        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, replace"]
+        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, uuid, replace"]
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools,<br/>TextReplacer, TextFileCodec, GlobFilter"]
+        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, UuidGenerator,<br/>TextReplacer, TextFileCodec, GlobFilter"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -259,7 +285,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 325 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 390 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -296,6 +322,8 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped), does not read `.gitignore`
   and does not follow symbolic links.
 - Base64 uses the standard alphabet only (no base64url) and does not wrap lines.
+- `uuid` creates versions 4 and 7 only; the name-based versions 3 and 5 and the older time-based versions 1 and 6
+  are not offered.
 - Native binaries are not code-signed.
 - Possible next steps: NuGet trusted publishing (OIDC) instead of an API key, base64url, and a `.gitignore`-aware
   `replace`.
