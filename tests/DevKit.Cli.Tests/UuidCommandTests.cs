@@ -85,6 +85,8 @@ public sealed class UuidCommandTests
     [InlineData("abc")]
     [InlineData("1.5")]
     [InlineData("1e3")]
+    [InlineData("")]
+    [InlineData(" ")]
     public async Task Count_outside_1_to_10000_is_a_usage_error(string count)
     {
         var result = await CliHarness.RunAsync("uuid", "--count", count);
@@ -114,14 +116,33 @@ public sealed class UuidCommandTests
 
     [Theory]
     [InlineData("--count")]
+    [InlineData("-n")]
     [InlineData("--version")]
+    [InlineData("-v")]
     public async Task An_option_without_its_value_is_a_usage_error(string option)
     {
         var result = await CliHarness.RunAsync("uuid", option);
 
+        // Exactly one error: the --count parser must not add a second one about an empty count.
         result.ExitCode.ShouldBe(2);
         result.Stdout.ShouldBeEmpty();
-        result.Stderr.ShouldContain($"Required argument missing for option: '{option}'.");
+        result.Stderr.ShouldBe(
+            $"error: Required argument missing for option: '{option}'.\n" +
+            "Run 'devkit uuid --help' for usage.\n");
+    }
+
+    [Theory]
+    [InlineData("--count")]
+    [InlineData("--version")]
+    public async Task An_option_given_twice_is_a_usage_error(string option)
+    {
+        var value = option == "--count" ? "3" : "7";
+
+        var result = await CliHarness.RunAsync("uuid", option, value, option, value);
+
+        result.ExitCode.ShouldBe(2);
+        result.Stdout.ShouldBeEmpty();
+        result.Stderr.ShouldStartWith($"error: Option '{option}' expects a single argument but 2 were provided.");
     }
 
     [Fact]

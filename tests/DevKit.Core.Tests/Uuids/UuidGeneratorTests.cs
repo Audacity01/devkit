@@ -106,6 +106,42 @@ public sealed class UuidGeneratorTests
         batch.Select(TimestampOf).ShouldBe([999, 1_000, 1_001, 1_003, 1_003]);
     }
 
+    [Fact]
+    public void A_version_7_batch_sorts_timestamps_as_unsigned_numbers()
+    {
+        // Guid keeps the first 32 bits of the timestamp in an int and the next 16 in a short. The short passes
+        // 0x7FFF -> 0x8000 every 65.5 seconds and the int passes 0x7FFFFFFF in the year 6429: a signed comparison
+        // would sort the later UUID first at either point.
+        long[] clockReadings = [0x8000, 0x7FFF, 0x1_0000, 0xFFFF, 0x8000_0000_0000, 0x7FFF_FFFF_FFFF];
+        var clock = new SequenceClock([.. clockReadings.Select(DateTimeOffset.FromUnixTimeMilliseconds)]);
+
+        var batch = UuidGenerator.CreateBatch(UuidVersion.TimeOrdered, clockReadings.Length, clock);
+
+        batch.Select(TimestampOf).ShouldBe(clockReadings.Order());
+        var lines = batch.Select(uuid => UuidGenerator.Format(uuid)).ToList();
+        lines.ShouldBe(lines.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(253_402_300_799_999L)]
+    public void Version_7_accepts_any_clock_time_from_1970_to_the_end_of_9999(long unixMilliseconds)
+    {
+        var uuid = UuidGenerator.Create(UuidVersion.TimeOrdered, new FixedClock(DateTimeOffset.FromUnixTimeMilliseconds(unixMilliseconds)));
+
+        TimestampOf(uuid).ShouldBe(unixMilliseconds);
+        uuid.Version.ShouldBe(7);
+    }
+
+    [Fact]
+    public void Version_7_rejects_a_clock_before_1970()
+    {
+        var clock = new FixedClock(DateTimeOffset.UnixEpoch.AddMilliseconds(-1));
+
+        Should.Throw<ArgumentOutOfRangeException>(() => UuidGenerator.CreateBatch(UuidVersion.TimeOrdered, 3, clock));
+        UuidGenerator.CreateBatch(UuidVersion.Random, 3, clock).Length.ShouldBe(3);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
