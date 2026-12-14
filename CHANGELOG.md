@@ -3,6 +3,14 @@
 Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- base64: `--url` on `base64 encode` and `base64 decode` for base64url (RFC 4648 §5), the URL- and filename-safe
+  alphabet used in JWTs: `-` and `_` instead of `+` and `/`. Encoding leaves out the `=` padding; decoding accepts it
+  or not, still streams, and rejects characters from the standard alphabet with exit code 1.
+
 ## [1.0.0] - 2026-12-12
 
 The six console apps that made up this repository are replaced by one tool, `devkit`.
@@ -47,4 +55,5 @@ The six console apps that made up this repository are replaced by one tool, `dev
 
 - The standalone `tools/JsonFormatter`, `tools/CsvConverter`, `tools/Base64Tool` and `tools/TextReplacer` projects.
 
+[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Audacity01/devkit/releases/tag/v1.0.0
