@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Text;
+using System.Diagnostics.CodeAnalysis;
 
 namespace DevKit.Core.Codecs;
 
@@ -14,6 +15,9 @@ public static class Base64Codec
     private const int DecodeChunkBytes = 64 * 1024;
 
     private static readonly byte[] s_newLine = [(byte)'\n'];
+
+    private static readonly SearchValues<char> s_urlAlphabet =
+        SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=");
 
     /// <summary>Encodes <paramref name="input"/> as one line of Base64 followed by a newline.</summary>
     public static Task EncodeAsync(Stream input, Stream output, CancellationToken cancellationToken = default) =>
@@ -124,6 +128,32 @@ public static class Base64Codec
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Decodes short base64url text held in memory, such as one part of a JWT, or returns <see langword="false"/> if
+    /// it is not valid base64url. The rules are those of <see cref="DecodeAsync(Stream, Stream, Base64Variant,
+    /// CancellationToken)"/> with <see cref="Base64Variant.Url"/>, except that whitespace is not skipped: here it is
+    /// invalid.
+    /// </summary>
+    internal static bool TryDecodeUrl(ReadOnlySpan<char> text, [NotNullWhen(true)] out byte[]? bytes)
+    {
+        bytes = null;
+
+        // Base64Url would skip whitespace and take '%' as padding; neither is base64url.
+        if (text.ContainsAnyExcept(s_urlAlphabet) || HasPartialPadding(text.Length, text.Contains('=')))
+        {
+            return false;
+        }
+
+        var buffer = new byte[Base64Url.GetMaxDecodedLength(text.Length)];
+        if (Base64Url.DecodeFromChars(text, buffer, out _, out var written) != OperationStatus.Done)
+        {
+            return false;
+        }
+
+        bytes = buffer.AsSpan(0, written).ToArray();
+        return true;
+    }
+
     private static int Encode(ReadOnlySpan<byte> bytes, Span<byte> destination, Base64Variant variant)
     {
         // The destination is large enough for a whole chunk, so encoding always completes.
@@ -175,12 +205,17 @@ public static class Base64Codec
             throw new FormatException("The base64url input is truncated: its length is one more than a multiple of 4.");
         }
 
-        // Padding is optional, but when present it must fill the group: "Zg==" or "Zg", not "Zg=".
-        if (group.Length % 4 != 0 && group.Contains((byte)'='))
+        if (HasPartialPadding(group.Length, group.Contains((byte)'=')))
         {
             throw InvalidInput(variant);
         }
     }
+
+    /// <summary>
+    /// Tells whether base64url padding fails to complete the last group. Padding is optional, but when present it
+    /// must fill the group: <c>Zg==</c> or <c>Zg</c>, not <c>Zg=</c>, which .NET's <see cref="Base64Url"/> accepts.
+    /// </summary>
+    private static bool HasPartialPadding(int length, bool padded) => padded && length % 4 != 0;
 
     private static FormatException InvalidInput(Base64Variant variant) =>
         new(variant == Base64Variant.Url ? "The input is not valid base64url." : "The input is not valid Base64.");

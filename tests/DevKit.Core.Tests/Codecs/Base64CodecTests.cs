@@ -197,5 +197,102 @@ public sealed class Base64CodecTests
             () => Base64Codec.DecodeAsync(FromText("Zg"), new MemoryStream(), variant, Ct));
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("Zg", "f")]
+    [InlineData("Zm8", "fo")]
+    [InlineData("Zm9v", "foo")]
+    [InlineData("Zm9vYg", "foob")]
+    [InlineData("Zm9vYmE", "fooba")]
+    [InlineData("Zm9vYmFy", "foobar")]
+    [InlineData("Zg==", "f")]
+    [InlineData("Zm8=", "fo")]
+    [InlineData("aMOpbGxvIOKYlQ", "héllo ☕")]
+    public void Decodes_short_base64url_text_with_or_without_padding(string base64Url, string text)
+    {
+        Base64Codec.TryDecodeUrl(base64Url, out var bytes).ShouldBeTrue();
+
+        Encoding.UTF8.GetString(bytes).ShouldBe(text);
+    }
+
+    [Fact]
+    public void Decodes_short_base64url_text_with_the_url_safe_alphabet()
+    {
+        Base64Codec.TryDecodeUrl("-_8", out var bytes).ShouldBeTrue();
+
+        bytes.ShouldBe(new byte[] { 0xFB, 0xFF });
+    }
+
+    [Theory]
+    [InlineData("+/8")]
+    [InlineData("Zm9v+")]
+    [InlineData("a/b")]
+    [InlineData("Zm9v YmFy")]
+    [InlineData("Zm9v\nYmFy")]
+    [InlineData(" Zg")]
+    [InlineData("Z")]
+    [InlineData("Zh")]
+    [InlineData("Zg=x")]
+    [InlineData("Zm=v")]
+    [InlineData("Zg=")]
+    [InlineData("Zm9vYg=")]
+    [InlineData("Zg===")]
+    [InlineData("Zm9v=")]
+    [InlineData("Zm9v====")]
+    [InlineData("Zg%%")]
+    [InlineData("Zm8%")]
+    [InlineData("Zm9vZg%%Zm9v")]
+    [InlineData("Zg==Zm9v")]
+    [InlineData("Zg%3D%3D")]
+    [InlineData("é")]
+    public void Rejects_short_text_that_is_not_base64url(string text)
+    {
+        Base64Codec.TryDecodeUrl(text, out var bytes).ShouldBeFalse();
+
+        bytes.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Zg")]
+    [InlineData("Zg==")]
+    [InlineData("Zm8")]
+    [InlineData("Zm9vYmFy")]
+    [InlineData("-_8")]
+    [InlineData("Z")]
+    [InlineData("Zg=")]
+    [InlineData("Zh")]
+    [InlineData("Zm=v")]
+    [InlineData("Zg==Zm9v")]
+    [InlineData("Zg%%")]
+    [InlineData("Zm8%")]
+    [InlineData("Zm9vZg%%Zm9v")]
+    [InlineData("+/8")]
+    public async Task Decodes_short_base64url_text_like_the_streaming_decoder(string text)
+    {
+        var decoded = Base64Codec.TryDecodeUrl(text, out var bytes);
+        var output = new MemoryStream();
+        var streamed = await TryDecodeStreamAsync(text, output);
+
+        decoded.ShouldBe(streamed);
+        if (decoded)
+        {
+            bytes.ShouldBe(output.ToArray());
+        }
+    }
+
+    private static async Task<bool> TryDecodeStreamAsync(string text, MemoryStream output)
+    {
+        try
+        {
+            await Base64Codec.DecodeAsync(FromText(text), output, Base64Variant.Url, Ct);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
     private static string ToBase64Url(string base64) => base64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }

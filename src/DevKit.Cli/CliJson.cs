@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using DevKit.Cli.Commands;
 using DevKit.Core.Csv;
 using DevKit.Core.Urls;
 
@@ -13,6 +14,8 @@ namespace DevKit.Cli;
 /// </summary>
 [JsonSerializable(typeof(CsvStats))]
 [JsonSerializable(typeof(UrlParts))]
+[JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(JwtDecodeOutput))]
 internal sealed partial class CliJsonContext : JsonSerializerContext;
 
 /// <summary>Writes the <c>--json</c> outputs: camelCase, indented, readable (relaxed) escaping, <c>\n</c> newlines.</summary>

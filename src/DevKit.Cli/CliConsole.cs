@@ -3,8 +3,9 @@ using System.Text;
 namespace DevKit.Cli;
 
 /// <summary>
-/// The standard streams a command reads and writes. Commands never touch <see cref="Console"/> directly, so tests
-/// can run the whole CLI in-process with in-memory streams.
+/// The standard streams a command reads and writes, and the clock it reads. Commands never touch
+/// <see cref="Console"/> or the system clock directly, so tests can run the whole CLI in-process with in-memory
+/// streams and a fixed time.
 /// </summary>
 internal sealed class CliConsole
 {
@@ -25,6 +26,9 @@ internal sealed class CliConsole
 
     /// <summary>Gets a value indicating whether standard input is piped or redirected rather than a terminal.</summary>
     public required bool IsInputRedirected { get; init; }
+
+    /// <summary>Gets the clock for commands that compare times with now (<c>jwt decode</c>).</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>Creates a console bound to the process's real standard streams.</summary>
     public static CliConsole FromProcess()

@@ -11,6 +11,16 @@ project uses [Semantic Versioning](https://semver.org/).
   alphabet used in JWTs: `-` and `_` instead of `+` and `/`. Encoding leaves out the `=` padding; decoding accepts it
   or not, still streams, and rejects any character outside the base64url alphabet, such as `+`, `/` or `%`, with exit
   code 1.
+- `jwt decode`: decodes a JSON Web Token from an argument or standard input (an optional `Bearer ` prefix and
+  surrounding whitespace are ignored) and pretty-prints its header and payload. The `iat`, `nbf` and `exp` claims are
+  shown in ISO 8601 UTC and relative to now ("expired 5 minutes ago", "expires in 2 hours"), with warnings for a time
+  claim that is not a number and for duplicate names. `--json` prints everything as one object. The signature is not
+  verified. A malformed token exits with 1.
+
+### Changed
+
+- `url encode` and `url decode`: when the value is omitted at a terminal, the usage error now says to pass the value
+  instead of a file path.
 
 ## [1.0.0] - 2026-12-12
 

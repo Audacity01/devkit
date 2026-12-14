@@ -5,7 +5,8 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
 One .NET command-line tool, `devkit`, for everyday developer chores: format and validate JSON, convert CSV and
-JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace that previews before it writes.
+JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, and a find-and-replace that previews before it
+writes.
 
 > **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push, and the release
 > workflow publishes each tagged version to nuget.org through NuGet trusted publishing (no stored API key).
@@ -24,6 +25,8 @@ JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace t
 - **`devkit hash`**: SHA-256 (or MD5/SHA-1/SHA-384/SHA-512) checksums in `sha256sum` format; verify a download
   against a published digest; compare two files.
 - **`devkit url`**: percent-encode and decode, parse a URL into parts, build a URL with encoded query parameters.
+- **`devkit jwt`**: decode a JSON Web Token's header and payload and show its `iat`, `nbf` and `exp` times in UTC and
+  relative to now. It does **not** verify the signature.
 - **`devkit replace`**: find and replace in stdin, a file or a directory tree. It is a dry run unless `--apply` is
   given, skips `.git`/`bin`/`obj`/`node_modules` and binary files, and keeps each file's encoding, BOM and line
   endings.
@@ -192,6 +195,71 @@ https://api.example.com/search?q=dotnet%20tools&tag=c%23#top
 
 `parse --json` prints the same parts as JSON.
 
+### JWTs
+
+```console
+$ TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTQyIiwibmFtZSI6Ilpvw6siLCJzY29wZSI6Im9yZGVyczpyZWFkIiwiaWF0IjoxNzk3MjI0NDAwLCJleHAiOjE3OTcyMjgwMDB9.zJK3ymIrsRpQWYpj0VANpj4uvpjPaaPsWsL4PLo3TBs
+$ devkit jwt decode "$TOKEN"
+Header:
+{
+  "alg": "HS256",
+  "typ": "JWT"
+}
+
+Payload:
+{
+  "sub": "user-42",
+  "name": "Zoë",
+  "scope": "orders:read",
+  "iat": 1797224400,
+  "exp": 1797228000
+}
+
+Times (UTC):
+  iat  2026-12-14T05:00:00Z  issued 43 minutes ago
+  exp  2026-12-14T06:00:00Z  expires in 16 minutes
+
+Signature (not verified): zJK3ymIrsRpQWYpj0VANpj4uvpjPaaPsWsL4PLo3TBs
+$ echo "Bearer $TOKEN" | devkit jwt decode --json
+{
+  "header": {
+    "alg": "HS256",
+    "typ": "JWT"
+  },
+  "payload": {
+    "sub": "user-42",
+    "name": "Zoë",
+    "scope": "orders:read",
+    "iat": 1797224400,
+    "exp": 1797228000
+  },
+  "signature": "zJK3ymIrsRpQWYpj0VANpj4uvpjPaaPsWsL4PLo3TBs",
+  "signatureVerified": false,
+  "times": {
+    "iat": {
+      "utc": "2026-12-14T05:00:00Z",
+      "relative": "issued 43 minutes ago"
+    },
+    "exp": {
+      "utc": "2026-12-14T06:00:00Z",
+      "relative": "expires in 16 minutes"
+    }
+  }
+}
+$ devkit jwt decode eyJhbGciOiJIUzI1NiJ9.e30
+error: The input is not a JWT: it should have three parts separated by dots (header.payload.signature) but has 2.
+```
+
+**`jwt decode` does not verify the signature.** It shows what a token claims, not whether the token is genuine, so
+never use its output to decide whether to trust one; verify tokens with your JWT library and the key.
+
+The token can be an argument or standard input (piping it in, for example from the clipboard, keeps it out of your
+shell history), with or without a `Bearer ` prefix and surrounding whitespace. The `iat`, `nbf` and `exp` claims are
+shown in ISO 8601 UTC and relative to the current time, so the relative lines above depend on when you run it; a time
+claim that is not a number, or a name that appears twice, gets a warning on standard error. `--json` prints the
+header, payload, signature and times as one object. A malformed token exits with 1, and so does whitespace inside
+the token (two tokens, or one wrapped across lines); encrypted tokens (JWE, five parts) are not supported.
+
 ### Find and replace
 
 ```console
@@ -235,11 +303,11 @@ refused.
 flowchart LR
     shell(["shell or script"]) -- "arguments, stdin" --> parse
     subgraph cli ["DevKit.Cli (the devkit executable)"]
-        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, replace"]
+        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, replace"]
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools,<br/>TextReplacer, TextFileCodec, GlobFilter"]
+        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>TextReplacer, TextFileCodec, GlobFilter"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -271,7 +339,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 325 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 550 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -308,6 +376,8 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped), does not read `.gitignore`
   and does not follow symbolic links.
 - `base64 encode` writes one line and has no option to wrap it.
+- `jwt decode` reads signed JWTs (three parts) only, not encrypted ones (JWE). It never verifies signatures or
+  enforces `exp`/`nbf`; it is for reading a token, not for deciding whether to trust it.
 - Native binaries are not code-signed.
 - Possible next steps: a `.gitignore`-aware `replace`.
 
