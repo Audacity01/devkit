@@ -7,8 +7,8 @@
 One .NET command-line tool, `devkit`, for everyday developer chores: format and validate JSON, convert CSV and
 JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace that previews before it writes.
 
-> **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push; it is not on
-> nuget.org yet. The release workflow publishes it once a `NUGET_API_KEY` secret is configured.
+> **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push, and the release
+> workflow publishes each tagged version to nuget.org through NuGet trusted publishing (no stored API key).
 >
 > **Provenance:** started in March and April 2026 as six separate console apps in this repository (then named
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed
@@ -296,7 +296,7 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 | Name | Where | Purpose |
 |---|---|---|
-| `NUGET_API_KEY` | GitHub Actions secret, optional | Lets the release workflow push the package to nuget.org. Without it the package is only attached to the GitHub release. |
+| Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
 | `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot. |
 
 ## Limitations and roadmap
@@ -309,7 +309,7 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
   and does not follow symbolic links.
 - `base64 encode` writes one line and has no option to wrap it.
 - Native binaries are not code-signed.
-- Possible next steps: NuGet trusted publishing (OIDC) instead of an API key, and a `.gitignore`-aware `replace`.
+- Possible next steps: a `.gitignore`-aware `replace`.
 
 ## License and credits
 
