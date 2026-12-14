@@ -164,6 +164,42 @@ public sealed class GitIgnoreMatcherTests
     }
 
     [Fact]
+    public void A_nested_repository_follows_only_its_own_gitignore_files()
+    {
+        var matcher = new GitIgnoreMatcher(ignoreCase: false);
+        matcher.Add("", "*.txt\nlib/\n/vendor/old/\n");
+        matcher.Add("vendor/sub", "*.md\n!keep.md\n");
+        matcher.AddNestedRepository("vendor/sub");
+        matcher.AddNestedRepository("vendor/old/");
+
+        matcher.IsIgnored("notes.txt", isDirectory: false).ShouldBeTrue();
+        matcher.IsIgnored("vendor/notes.txt", isDirectory: false).ShouldBeTrue();
+        matcher.IsIgnored("vendor/sub", isDirectory: true).ShouldBeFalse();
+        matcher.IsIgnored("vendor/sub/notes.txt", isDirectory: false).ShouldBeFalse();
+        matcher.IsIgnored("vendor/sub/deep/notes.txt", isDirectory: false).ShouldBeFalse();
+        matcher.IsIgnored("vendor/sub/lib", isDirectory: true).ShouldBeFalse();
+        matcher.IsIgnored("vendor/sub/readme.md", isDirectory: false).ShouldBeTrue();
+        matcher.IsIgnored("vendor/sub/deep/readme.md", isDirectory: false).ShouldBeTrue();
+        matcher.IsIgnored("vendor/sub/keep.md", isDirectory: false).ShouldBeFalse();
+        matcher.IsIgnored("vendor/sub/.git", isDirectory: false).ShouldBeTrue();
+
+        // The nested repository's own directory still follows the patterns above it.
+        matcher.IsIgnored("vendor/old", isDirectory: true).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    public void The_top_cannot_be_a_nested_repository(string directory)
+    {
+        var matcher = Matcher("*.txt");
+        matcher.AddNestedRepository(directory);
+
+        matcher.IsIgnored("notes.txt", isDirectory: false).ShouldBeTrue();
+        matcher.IsIgnored("src/notes.txt", isDirectory: false).ShouldBeTrue();
+    }
+
+    [Fact]
     public void A_typical_dotnet_gitignore_works()
     {
         var matcher = Matcher("""
@@ -245,6 +281,7 @@ public sealed class GitIgnoreMatcherTests
         Should.Throw<ArgumentNullException>(() => matcher.Add(null!, ""));
         Should.Throw<ArgumentNullException>(() => matcher.Add("", null!));
         Should.Throw<ArgumentNullException>(() => matcher.IsIgnored(null!, isDirectory: false));
+        Should.Throw<ArgumentNullException>(() => matcher.AddNestedRepository(null!));
     }
 
     [Fact]

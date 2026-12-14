@@ -5,8 +5,9 @@ namespace DevKit.Cli;
 /// <summary>
 /// Reads the <c>.gitignore</c> files that apply to a directory walk, as git would: the one in each directory the walk
 /// enters, plus those in the parent directories of the walk's root up to the top of its git work tree (the nearest
-/// directory with a <c>.git</c> entry). Outside a work tree only the files inside the walk count. A
-/// <c>.gitignore</c> that is a symbolic link is not read, as in git.
+/// directory with a <c>.git</c> entry). Outside a work tree only the files inside the walk count. A directory of the
+/// walk that has its own <c>.git</c> entry, such as a submodule, is a nested repository: inside it only its own
+/// <c>.gitignore</c> files apply. A <c>.gitignore</c> that is a symbolic link is not read, as in git.
 /// </summary>
 internal sealed class GitIgnoreFiles
 {
@@ -54,15 +55,24 @@ internal sealed class GitIgnoreFiles
         return new GitIgnoreFiles(root, root);
     }
 
-    /// <summary>Reads the <c>.gitignore</c> in <paramref name="directory"/>, a directory of the walk, if it has one.</summary>
+    /// <summary>
+    /// Reads the <c>.gitignore</c> in <paramref name="directory"/>, a directory of the walk, if it has one, and notes
+    /// whether the directory is the top of a nested repository.
+    /// </summary>
     /// <exception cref="IOException">The file exists but could not be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The file exists but could not be read.</exception>
     public void AddDirectory(string directory)
     {
+        var relative = ToGitPath(Path.GetRelativePath(_top, directory));
+        if (relative.Length > 0 && Path.Exists(Path.Combine(directory, ".git")))
+        {
+            _matcher.AddNestedRepository(relative);
+        }
+
         var file = new FileInfo(Path.Combine(directory, GitIgnoreMatcher.FileName));
         if (file.Exists && file.LinkTarget is null)
         {
-            _matcher.Add(ToGitPath(Path.GetRelativePath(_top, directory)), File.ReadAllText(file.FullName));
+            _matcher.Add(relative, File.ReadAllText(file.FullName));
         }
     }
 

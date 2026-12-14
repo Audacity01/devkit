@@ -156,6 +156,43 @@ public sealed class ReplaceGitIgnoreTests
     }
 
     [Fact]
+    public async Task A_nested_repository_follows_only_its_own_gitignore_files_like_git_run_inside_it()
+    {
+        using var temp = Repository();
+        temp.Write(".gitignore", "*.txt\n");
+        temp.Write("notes.txt", "OldName\n");
+        temp.Write("vendor/lib/.git", "gitdir: ../../.git/modules/lib\n");
+        temp.Write("vendor/lib/.gitignore", "*.md\n");
+        temp.Write("vendor/lib/a.txt", "OldName\n");
+        temp.Write("vendor/lib/b.md", "OldName\n");
+        temp.Write("vendor/lib/src/c.txt", "OldName\n");
+
+        var fromTop = await CliHarness.RunAsync("replace", "OldName", "NewName", temp.Root, "--gitignore");
+        var fromInside = await CliHarness.RunAsync("replace", "OldName", "NewName", temp.PathOf("vendor/lib/src"), "--gitignore");
+
+        fromTop.Stdout.ShouldBe(
+            "vendor/lib/a.txt\n  1: OldName\n" +
+            "vendor/lib/src/c.txt\n  1: OldName\n" +
+            "Found 2 matches in 2 files. " + DryRun);
+        fromInside.Stdout.ShouldBe("c.txt\n  1: OldName\nFound 1 match in 1 file. " + DryRun);
+    }
+
+    [Fact]
+    public async Task Build_output_directories_stay_skipped_even_if_a_gitignore_re_includes_them()
+    {
+        using var temp = Repository();
+        temp.Write(".gitignore", "!bin/\n!obj/\n!node_modules/\n");
+        temp.Write("bin/a.txt", "OldName\n");
+        temp.Write("obj/b.txt", "OldName\n");
+        temp.Write("web/node_modules/c.txt", "OldName\n");
+        temp.Write("src/d.txt", "OldName\n");
+
+        var result = await CliHarness.RunAsync("replace", "OldName", "NewName", temp.Root, "--gitignore");
+
+        result.Stdout.ShouldBe("src/d.txt\n  1: OldName\nFound 1 match in 1 file. " + DryRun);
+    }
+
+    [Fact]
     public async Task Reads_a_gitignore_with_a_bom_and_crlf_line_endings()
     {
         using var temp = Repository();

@@ -232,8 +232,9 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
   matches a name at any depth); `*`, `?`, sets such as `[a-z]`, `[!a-z]` and `[[:digit:]]`; and `**` in `**/name`,
   `dir/**` and `a/**/b`. Files with CRLF line endings or a byte-order mark work.
 - **As in git:** a file inside an ignored directory cannot be re-included; patterns ignore case on Windows and macOS
-  (git's default `core.ignorecase` there) but not on Linux; a `.gitignore` that is a symbolic link is not read; and
-  `.git`, whether a directory or a file, is always skipped.
+  (git's default `core.ignorecase` there) but not on Linux; a `.gitignore` that is a symbolic link is not read;
+  `.git`, whether a directory or a file, is always skipped; and inside a nested repository or submodule (a directory
+  with its own `.git`) only that repository's `.gitignore` files apply, as when git runs there.
 - **Not read:** `.git/info/exclude`, the global `core.excludesFile`, and git's index, so a tracked file that matches
   a pattern is skipped although git keeps tracking it.
 - The directory you name is always searched, even if a parent `.gitignore` ignores it, and `bin`, `obj` and

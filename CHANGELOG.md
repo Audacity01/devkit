@@ -10,7 +10,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - `replace --gitignore` skips the files and directories that `.gitignore` files exclude, following git's rules: the
   `.gitignore` in each directory walked and those above it up to the top of the work tree, `!` negation where the last
   match wins, directory-only and anchored patterns, `*`, `?`, `[...]` sets and `**`. A `.git` file, as used by
-  worktrees and submodules, is skipped like the `.git` directory. The README lists what is and is not supported.
+  worktrees and submodules, is skipped like the `.git` directory, and inside a nested repository or submodule only
+  its own `.gitignore` files apply. The README lists what is and is not supported.
 
 ### Changed
 

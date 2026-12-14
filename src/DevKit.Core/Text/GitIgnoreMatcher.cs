@@ -18,7 +18,9 @@ namespace DevKit.Core.Text;
 /// <para>
 /// As in git, patterns in a deeper <c>.gitignore</c> take precedence over those above it, and within one file the
 /// last matching pattern wins. A path inside an ignored directory cannot be re-included, so a caller walking a tree
-/// must not descend into directories this matcher ignores. A path named <c>.git</c> is always ignored.
+/// must not descend into directories this matcher ignores. A path named <c>.git</c> is always ignored, and the paths
+/// in a nested repository follow only that repository's own <c>.gitignore</c> files (see
+/// <see cref="AddNestedRepository"/>).
 /// </para>
 /// </remarks>
 public sealed class GitIgnoreMatcher
@@ -28,6 +30,8 @@ public sealed class GitIgnoreMatcher
 
     private readonly Dictionary<string, Pattern[]> _patterns;
     private readonly Dictionary<string, Pattern[]>.AlternateLookup<ReadOnlySpan<char>> _patternsByDirectory;
+    private readonly HashSet<string> _nestedRepositories;
+    private readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> _nestedRepositoriesByDirectory;
 
     /// <summary>Creates a matcher with no patterns.</summary>
     /// <param name="ignoreCase">
@@ -37,8 +41,11 @@ public sealed class GitIgnoreMatcher
     public GitIgnoreMatcher(bool ignoreCase)
     {
         IgnoreCase = ignoreCase;
-        _patterns = new(ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var comparer = ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        _patterns = new(comparer);
         _patternsByDirectory = _patterns.GetAlternateLookup<ReadOnlySpan<char>>();
+        _nestedRepositories = new(comparer);
+        _nestedRepositoriesByDirectory = _nestedRepositories.GetAlternateLookup<ReadOnlySpan<char>>();
     }
 
     /// <summary>Gets whether patterns match regardless of case.</summary>
@@ -65,6 +72,24 @@ public sealed class GitIgnoreMatcher
         _patterns[key] = _patterns.TryGetValue(key, out var existing) ? [.. existing, .. patterns] : [.. patterns];
     }
 
+    /// <summary>
+    /// Marks <paramref name="directory"/> as the top of a nested repository, such as a submodule or a repository cloned
+    /// inside this one. Git matches the paths in a nested repository only against that repository's own
+    /// <c>.gitignore</c> files, so the patterns of the directories above it no longer apply below it. The directory
+    /// itself is still matched against them.
+    /// </summary>
+    /// <param name="directory">The directory, relative to the top; empty (the top itself) is ignored.</param>
+    public void AddNestedRepository(string directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+
+        var key = directory.Trim('/');
+        if (key.Length > 0)
+        {
+            _nestedRepositories.Add(key);
+        }
+    }
+
     /// <summary>Gets whether git would ignore a path, assuming that none of its parent directories is ignored.</summary>
     /// <param name="relativePath">The path relative to the top, with <c>/</c> separators.</param>
     /// <param name="isDirectory">Whether the path is a directory, which patterns ending in <c>/</c> require.</param>
@@ -85,7 +110,8 @@ public sealed class GitIgnoreMatcher
             return true;
         }
 
-        // Visit the .gitignore files that apply, from the path's own directory up to the top: the first match decides.
+        // Visit the .gitignore files that apply, from the path's own directory up to the top or to the top of a nested
+        // repository: the first match decides.
         for (var slash = nameStart - 1; ; slash = path[..slash].LastIndexOf('/'))
         {
             ReadOnlySpan<char> directory = slash < 0 ? [] : path[..slash];
@@ -101,7 +127,7 @@ public sealed class GitIgnoreMatcher
                 }
             }
 
-            if (slash < 0)
+            if (slash < 0 || (_nestedRepositories.Count > 0 && _nestedRepositoriesByDirectory.Contains(directory)))
             {
                 return false;
             }
