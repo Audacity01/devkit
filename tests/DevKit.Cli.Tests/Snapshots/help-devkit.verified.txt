@@ -1,5 +1,5 @@
 Description:
-  Everyday developer utilities: JSON, CSV, Base64, checksums, URLs and find-and-replace.
+  Everyday developer utilities: JSON, CSV, Base64, checksums, URLs, JWTs and find-and-replace.
 
 Usage:
   devkit [command] [options]
@@ -14,5 +14,6 @@ Commands:
   base64                               Encode and decode Base64, streaming any size of input
   hash                                 Compute, verify and compare file checksums
   url                                  Percent-encode, decode, parse and build URLs
+  jwt                                  Decode JSON Web Tokens (signatures are NOT verified)
   replace <find> <replacement> <path>  Find and replace text in standard input, a file or a directory tree (a dry run
                                        unless --apply is given)
