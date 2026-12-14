@@ -7,8 +7,9 @@ namespace DevKit.Cli.Commands;
 
 /// <summary>
 /// <c>devkit replace</c>: find and replace in standard input, one file or a directory tree. Files are only listed
-/// unless <c>--apply</c> is given; version-control, build-output and binary files are skipped; each file keeps its
-/// encoding, byte-order mark and line endings, and is replaced atomically.
+/// unless <c>--apply</c> is given; version-control, build-output and binary files are skipped, and with
+/// <c>--gitignore</c> so is everything that <c>.gitignore</c> files exclude; each file keeps its encoding, byte-order
+/// mark and line endings, and is replaced atomically.
 /// </summary>
 internal static class ReplaceCommand
 {
@@ -44,6 +45,10 @@ internal static class ReplaceCommand
             HelpName = "glob",
             Description = "In a directory, skip files or directories matching this glob (repeatable)",
         };
+        var gitIgnore = new Option<bool>("--gitignore")
+        {
+            Description = "In a directory, also skip files and directories that .gitignore files exclude, as git does",
+        };
         var apply = new Option<bool>("--apply") { Description = "Write the changes; without it, matches are only listed" };
         var output = new Option<string?>("--output", "-o")
         {
@@ -62,6 +67,7 @@ internal static class ReplaceCommand
             ignoreCase,
             include,
             exclude,
+            gitIgnore,
             apply,
             output,
         };
@@ -81,6 +87,7 @@ internal static class ReplaceCommand
                 parse.GetValue(path),
                 parse.GetValue(include) ?? [],
                 parse.GetValue(exclude) ?? [],
+                parse.GetValue(gitIgnore),
                 parse.GetValue(apply),
                 parse.GetValue(output));
             return RunAsync(request, ct);
@@ -91,7 +98,7 @@ internal static class ReplaceCommand
     private static Task<int> RunAsync(Request request, CancellationToken cancellationToken)
     {
         var target = request.Path;
-        var hasGlobs = request.Include.Length > 0 || request.Exclude.Length > 0;
+        var hasDirectoryOptions = request.Include.Length > 0 || request.Exclude.Length > 0 || request.GitIgnore;
         if (!CliIO.IsStdio(target) && Directory.Exists(target))
         {
             if (request.Output is not null)
@@ -102,9 +109,9 @@ internal static class ReplaceCommand
             return ReplaceInDirectoryAsync(request, target!, cancellationToken);
         }
 
-        if (hasGlobs)
+        if (hasDirectoryOptions)
         {
-            throw new UsageException("--include and --exclude apply only when the path is a directory.");
+            throw new UsageException("--include, --exclude and --gitignore apply only when the path is a directory.");
         }
 
         if (request.Apply && request.Output is not null)
@@ -178,12 +185,13 @@ internal static class ReplaceCommand
         var console = request.Console;
         var root = Path.GetFullPath(directory);
         var filter = new GlobFilter(request.Include, request.Exclude);
+        var gitIgnore = request.GitIgnore ? GitIgnoreFiles.Open(root) : null;
         long matches = 0;
         var files = 0;
         var binaryFiles = 0;
         var ioErrors = false;
 
-        foreach (var file in EnumerateFiles(root, filter, cancellationToken))
+        foreach (var file in EnumerateFiles(root, filter, gitIgnore, ReportUnreadableGitIgnore, cancellationToken))
         {
             var relative = RelativePath(root, file);
             try
@@ -237,10 +245,25 @@ internal static class ReplaceCommand
         }
 
         return ioErrors ? ExitCodes.IOError : ExitCodes.Success;
+
+        void ReportUnreadableGitIgnore(string directory, Exception ex)
+        {
+            var file = directory == "." ? GitIgnoreMatcher.FileName : $"{directory}/{GitIgnoreMatcher.FileName}";
+            console.Error.WriteLine($"error: cannot read {file}, so {directory} was skipped: {ex.Message}");
+            ioErrors = true;
+        }
     }
 
-    /// <summary>Walks the tree depth-first in ordinal order, pruning excluded directories and not following links.</summary>
-    private static IEnumerable<string> EnumerateFiles(string root, GlobFilter filter, CancellationToken cancellationToken)
+    /// <summary>
+    /// Walks the tree depth-first in ordinal order, pruning excluded and git-ignored directories and not following
+    /// links. A directory whose <c>.gitignore</c> cannot be read is reported and skipped, since its rules are unknown.
+    /// </summary>
+    private static IEnumerable<string> EnumerateFiles(
+        string root,
+        GlobFilter filter,
+        GitIgnoreFiles? gitIgnore,
+        Action<string, Exception> onUnreadableGitIgnore,
+        CancellationToken cancellationToken)
     {
         var options = new EnumerationOptions
         {
@@ -254,9 +277,23 @@ internal static class ReplaceCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             var directory = pending.Pop();
+            if (gitIgnore is not null)
+            {
+                try
+                {
+                    gitIgnore.AddDirectory(directory);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    onUnreadableGitIgnore(RelativePath(root, directory), ex);
+                    continue;
+                }
+            }
+
             foreach (var file in Directory.EnumerateFiles(directory, "*", options).Order(StringComparer.Ordinal))
             {
-                if (filter.IsMatch(RelativePath(root, file)))
+                var relative = RelativePath(root, file);
+                if (filter.IsMatch(relative) && (gitIgnore is null || !gitIgnore.IsIgnored(relative, isDirectory: false)))
                 {
                     yield return file;
                 }
@@ -264,7 +301,8 @@ internal static class ReplaceCommand
 
             foreach (var child in Directory.EnumerateDirectories(directory, "*", options).OrderDescending(StringComparer.Ordinal))
             {
-                if (filter.ShouldEnterDirectory(RelativePath(root, child)))
+                var relative = RelativePath(root, child);
+                if (filter.ShouldEnterDirectory(relative) && (gitIgnore is null || !gitIgnore.IsIgnored(relative, isDirectory: true)))
                 {
                     pending.Push(child);
                 }
@@ -331,6 +369,7 @@ internal static class ReplaceCommand
         string? Path,
         string[] Include,
         string[] Exclude,
+        bool GitIgnore,
         bool Apply,
         string? Output);
 }

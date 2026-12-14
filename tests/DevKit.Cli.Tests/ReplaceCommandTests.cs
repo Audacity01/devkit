@@ -261,7 +261,8 @@ public sealed class ReplaceCommandTests
     }
 
     [Theory]
-    [InlineData(new[] { "--include", "*.cs" }, "error: --include and --exclude apply only when the path is a directory.\n")]
+    [InlineData(new[] { "--include", "*.cs" }, "error: --include, --exclude and --gitignore apply only when the path is a directory.\n")]
+    [InlineData(new[] { "--gitignore" }, "error: --include, --exclude and --gitignore apply only when the path is a directory.\n")]
     [InlineData(new[] { "--apply" }, "error: --apply needs a file or directory; standard input always goes to standard output.\n")]
     public async Task Stdin_mode_rejects_options_that_need_files(string[] options, string error)
     {
