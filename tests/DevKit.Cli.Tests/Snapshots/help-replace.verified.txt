@@ -14,6 +14,7 @@ Options:
   -i, --ignore-case    Match without regard to case
   --include <glob>     In a directory, only touch files matching this glob, e.g. '*.cs' or 'src/**/*.json' (repeatable)
   --exclude <glob>     In a directory, skip files or directories matching this glob (repeatable)
+  --gitignore          In a directory, also skip files and directories that .gitignore files exclude, as git does
   --apply              Write the changes; without it, matches are only listed
   -o, --output <file>  For standard input or a single file: write the result to this file, leaving the input unchanged
   -?, -h, --help       Show help and usage information

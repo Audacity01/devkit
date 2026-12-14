@@ -1,0 +1,261 @@
+using DevKit.Core.Text;
+
+namespace DevKit.Core.Tests.Text;
+
+/// <summary>Cases taken from git's own wildmatch tests (t/t3070-wildmatch.sh), in path mode.</summary>
+public sealed class WildmatchTests
+{
+    [Theory]
+    // Basic wildmatch features
+    [InlineData("foo", "foo", true, true)]
+    [InlineData("foo", "bar", false, false)]
+    [InlineData("", "", true, true)]
+    [InlineData("foo", "???", true, true)]
+    [InlineData("foo", "??", false, false)]
+    [InlineData("foo", "*", true, true)]
+    [InlineData("foo", "f*", true, true)]
+    [InlineData("foo", "*f", false, false)]
+    [InlineData("foo", "*foo*", true, true)]
+    [InlineData("foobar", "*ob*a*r*", true, true)]
+    [InlineData("aaaaaaabababab", "*ab", true, true)]
+    [InlineData("foo*", @"foo\*", true, true)]
+    [InlineData("foobar", @"foo\*bar", false, false)]
+    [InlineData(@"f\oo", @"f\\oo", true, true)]
+    [InlineData(@"foo\", @"foo\", false, false)]
+    [InlineData("ball", "*[al]?", true, true)]
+    [InlineData("ten", "[ten]", false, false)]
+    [InlineData("ten", "**[!te]", true, true)]
+    [InlineData("ten", "**[!ten]", false, false)]
+    [InlineData("ten", "t[a-g]n", true, true)]
+    [InlineData("ten", "t[!a-g]n", false, false)]
+    [InlineData("ton", "t[!a-g]n", true, true)]
+    [InlineData("ton", "t[^a-g]n", true, true)]
+    [InlineData("a]b", "a[]]b", true, true)]
+    [InlineData("a-b", "a[]-]b", true, true)]
+    [InlineData("a]b", "a[]-]b", true, true)]
+    [InlineData("aab", "a[]-]b", false, false)]
+    [InlineData("aab", "a[]a-]b", true, true)]
+    [InlineData("]", "]", true, true)]
+    // Extended slash-matching features
+    [InlineData("foo/baz/bar", "foo*bar", false, false)]
+    [InlineData("foo/baz/bar", "foo**bar", false, false)]
+    [InlineData("foobazbar", "foo**bar", true, true)]
+    [InlineData("foo/baz/bar", "foo/**/bar", true, true)]
+    [InlineData("foo/baz/bar", "foo/**/**/bar", true, true)]
+    [InlineData("foo/b/a/z/bar", "foo/**/bar", true, true)]
+    [InlineData("foo/b/a/z/bar", "foo/**/**/bar", true, true)]
+    [InlineData("foo/bar", "foo/**/bar", true, true)]
+    [InlineData("foo/bar", "foo/**/**/bar", true, true)]
+    [InlineData("foo/bar", "foo?bar", false, false)]
+    [InlineData("foo/bar", "foo[/]bar", false, false)]
+    [InlineData("foo/bar", "foo[^a-z]bar", false, false)]
+    [InlineData("foo/bar", "f[^eiu][^eiu][^eiu][^eiu][^eiu]r", false, false)]
+    [InlineData("foo-bar", "f[^eiu][^eiu][^eiu][^eiu][^eiu]r", true, true)]
+    [InlineData("foo", "**/foo", true, true)]
+    [InlineData("/foo", "**/foo", true, true)]
+    [InlineData("bar/baz/foo", "**/foo", true, true)]
+    [InlineData("bar/baz/foo", "*/foo", false, false)]
+    [InlineData("foo/bar/baz", "**/bar*", false, false)]
+    [InlineData("deep/foo/bar/baz", "**/bar/*", true, true)]
+    [InlineData("deep/foo/bar/baz/", "**/bar/*", false, false)]
+    [InlineData("deep/foo/bar/baz/", "**/bar/**", true, true)]
+    [InlineData("deep/foo/bar", "**/bar/*", false, false)]
+    [InlineData("deep/foo/bar/", "**/bar/**", true, true)]
+    [InlineData("foo/bar/baz", "**/bar**", false, false)]
+    [InlineData("foo/bar/baz/x", "*/bar/**", true, true)]
+    [InlineData("deep/foo/bar/baz/x", "*/bar/**", false, false)]
+    [InlineData("deep/foo/bar/baz/x", "**/bar/*/*", true, true)]
+    // Various additional tests
+    [InlineData("acrt", "a[c-c]st", false, false)]
+    [InlineData("acrt", "a[c-c]rt", true, true)]
+    [InlineData("]", "[!]-]", false, false)]
+    [InlineData("a", "[!]-]", true, true)]
+    [InlineData("", @"\", false, false)]
+    [InlineData(@"\", @"\", false, false)]
+    [InlineData(@"/\", @"*/\", false, false)]
+    [InlineData(@"/\", @"*/\\", true, true)]
+    [InlineData("@foo", "@foo", true, true)]
+    [InlineData("foo", "@foo", false, false)]
+    [InlineData("[ab]", @"\[ab]", true, true)]
+    [InlineData("[ab]", "[[]ab]", true, true)]
+    [InlineData("[ab]", "[[:]ab]", true, true)]
+    [InlineData("[ab]", "[[::]ab]", false, false)]
+    [InlineData("[ab]", "[[:digit]ab]", true, true)]
+    [InlineData("[ab]", @"[\[:]ab]", true, true)]
+    [InlineData("?a?b", @"\??\?b", true, true)]
+    [InlineData("abc", @"\a\b\c", true, true)]
+    [InlineData("foo", "", false, false)]
+    [InlineData("foo/bar/baz/to", "**/t[o]", true, true)]
+    // Character class tests
+    [InlineData("a1B", "[[:alpha:]][[:digit:]][[:upper:]]", true, true)]
+    [InlineData("a", "[[:digit:][:upper:][:space:]]", false, true)]
+    [InlineData("A", "[[:digit:][:upper:][:space:]]", true, true)]
+    [InlineData("1", "[[:digit:][:upper:][:space:]]", true, true)]
+    [InlineData("1", "[[:digit:][:upper:][:spaci:]]", false, false)]
+    [InlineData(" ", "[[:digit:][:upper:][:space:]]", true, true)]
+    [InlineData(".", "[[:digit:][:upper:][:space:]]", false, false)]
+    [InlineData(".", "[[:digit:][:punct:][:space:]]", true, true)]
+    [InlineData("5", "[[:xdigit:]]", true, true)]
+    [InlineData("f", "[[:xdigit:]]", true, true)]
+    [InlineData("D", "[[:xdigit:]]", true, true)]
+    [InlineData("_", "[[:alnum:][:alpha:][:blank:][:cntrl:][:digit:][:graph:][:lower:][:print:][:punct:][:space:][:upper:][:xdigit:]]", true, true)]
+    [InlineData(".", "[^[:alnum:][:alpha:][:blank:][:cntrl:][:digit:][:lower:][:space:][:upper:][:xdigit:]]", true, true)]
+    [InlineData("5", "[a-c[:digit:]x-z]", true, true)]
+    [InlineData("b", "[a-c[:digit:]x-z]", true, true)]
+    [InlineData("y", "[a-c[:digit:]x-z]", true, true)]
+    [InlineData("q", "[a-c[:digit:]x-z]", false, false)]
+    // Additional tests, including some malformed wildmatch patterns
+    [InlineData("]", @"[\\-^]", true, true)]
+    [InlineData("[", @"[\\-^]", false, false)]
+    [InlineData("-", @"[\-_]", true, true)]
+    [InlineData("]", @"[\]]", true, true)]
+    [InlineData(@"\]", @"[\]]", false, false)]
+    [InlineData(@"\", @"[\]]", false, false)]
+    [InlineData("ab", "a[]b", false, false)]
+    [InlineData("a[]b", "a[]b", false, false)]
+    [InlineData("ab[", "ab[", false, false)]
+    [InlineData("ab", "[!", false, false)]
+    [InlineData("ab", "[-", false, false)]
+    [InlineData("-", "[-]", true, true)]
+    [InlineData("-", "[a-", false, false)]
+    [InlineData("-", "[!a-", false, false)]
+    [InlineData("-", "[--A]", true, true)]
+    [InlineData("5", "[--A]", true, true)]
+    [InlineData(" ", "[ --]", true, true)]
+    [InlineData("$", "[ --]", true, true)]
+    [InlineData("-", "[ --]", true, true)]
+    [InlineData("0", "[ --]", false, false)]
+    [InlineData("-", "[---]", true, true)]
+    [InlineData("-", "[------]", true, true)]
+    [InlineData("j", "[a-e-n]", false, false)]
+    [InlineData("-", "[a-e-n]", true, true)]
+    [InlineData("a", "[!------]", true, true)]
+    [InlineData("[", "[]-a]", false, false)]
+    [InlineData("^", "[]-a]", true, true)]
+    [InlineData("^", "[!]-a]", false, false)]
+    [InlineData("[", "[!]-a]", true, true)]
+    [InlineData("^", "[a^bc]", true, true)]
+    [InlineData("-b]", "[a-]b]", true, true)]
+    [InlineData(@"\", @"[\]", false, false)]
+    [InlineData(@"\", @"[\\]", true, true)]
+    [InlineData(@"\", @"[!\\]", false, false)]
+    [InlineData("G", @"[A-\\]", true, true)]
+    [InlineData("aaabbb", "b*a", false, false)]
+    [InlineData("aabcaa", "*ba*", false, false)]
+    [InlineData(",", "[,]", true, true)]
+    [InlineData(",", @"[\\,]", true, true)]
+    [InlineData(@"\", @"[\\,]", true, true)]
+    [InlineData("-", "[,-.]", true, true)]
+    [InlineData("+", "[,-.]", false, false)]
+    [InlineData("-.]", "[,-.]", false, false)]
+    [InlineData("2", @"[\1-\3]", true, true)]
+    [InlineData("3", @"[\1-\3]", true, true)]
+    [InlineData("4", @"[\1-\3]", false, false)]
+    [InlineData(@"\", @"[[-\]]", true, true)]
+    [InlineData("[", @"[[-\]]", true, true)]
+    [InlineData("]", @"[[-\]]", true, true)]
+    [InlineData("-", @"[[-\]]", false, false)]
+    // Test recursion
+    [InlineData("-adobe-courier-bold-o-normal--12-120-75-75-m-70-iso8859-1", "-*-*-*-*-*-*-12-*-*-*-m-*-*-*", true, true)]
+    [InlineData("-adobe-courier-bold-o-normal--12-120-75-75-X-70-iso8859-1", "-*-*-*-*-*-*-12-*-*-*-m-*-*-*", false, false)]
+    [InlineData("-adobe-courier-bold-o-normal--12-120-75-75-/-70-iso8859-1", "-*-*-*-*-*-*-12-*-*-*-m-*-*-*", false, false)]
+    [InlineData("/adobe/courier/bold/o/normal//12/120/75/75/m/70/iso8859/1", "/*/*/*/*/*/*/12/*/*/*/m/*/*/*", true, true)]
+    [InlineData("/adobe/courier/bold/o/normal//12/120/75/75/X/70/iso8859/1", "/*/*/*/*/*/*/12/*/*/*/m/*/*/*", false, false)]
+    [InlineData("abcd/abcdefg/abcdefghijk/abcdefghijklmnop.txt", "**/*a*b*g*n*t", true, true)]
+    [InlineData("abcd/abcdefg/abcdefghijk/abcdefghijklmnop.txtz", "**/*a*b*g*n*t", false, false)]
+    [InlineData("foo", "*/*/*", false, false)]
+    [InlineData("foo/bar", "*/*/*", false, false)]
+    [InlineData("foo/bba/arr", "*/*/*", true, true)]
+    [InlineData("foo/bb/aa/rr", "*/*/*", false, false)]
+    [InlineData("foo/bb/aa/rr", "**/**/**", true, true)]
+    [InlineData("abcXdefXghi", "*X*i", true, true)]
+    [InlineData("ab/cXd/efXg/hi", "*X*i", false, false)]
+    [InlineData("ab/cXd/efXg/hi", "*/*X*/*/*i", true, true)]
+    [InlineData("ab/cXd/efXg/hi", "**/*X*/**/*i", true, true)]
+    // Extra pathmatch tests
+    [InlineData("foo", "fo", false, false)]
+    [InlineData("foo/bar", "foo/bar", true, true)]
+    [InlineData("foo/bar", "foo/*", true, true)]
+    [InlineData("foo/bba/arr", "foo/*", false, false)]
+    [InlineData("foo/bba/arr", "foo/**", true, true)]
+    [InlineData("foo/bba/arr", "foo*", false, false)]
+    [InlineData("foo/bba/arr", "foo**", false, false)]
+    [InlineData("foo/bba/arr", "foo/*arr", false, false)]
+    [InlineData("foo/bba/arr", "foo/**arr", false, false)]
+    [InlineData("foo/bba/arr", "foo/*z", false, false)]
+    [InlineData("foo/bba/arr", "foo/**z", false, false)]
+    [InlineData("ab/cXd/efXg/hi", "*Xg*i", false, false)]
+    // Extra case-sensitivity tests
+    [InlineData("a", "[A-Z]", false, true)]
+    [InlineData("A", "[A-Z]", true, true)]
+    [InlineData("A", "[a-z]", false, true)]
+    [InlineData("a", "[a-z]", true, true)]
+    [InlineData("a", "[[:upper:]]", false, true)]
+    [InlineData("A", "[[:upper:]]", true, true)]
+    [InlineData("A", "[[:lower:]]", false, true)]
+    [InlineData("a", "[[:lower:]]", true, true)]
+    [InlineData("A", "[B-Za]", false, true)]
+    [InlineData("a", "[B-Za]", true, true)]
+    [InlineData("A", "[B-a]", false, true)]
+    [InlineData("a", "[B-a]", true, true)]
+    [InlineData("z", "[Z-y]", false, true)]
+    [InlineData("Z", "[Z-y]", true, true)]
+    public void Matches_like_git(string text, string pattern, bool expected, bool expectedIgnoringCase)
+    {
+        Wildmatch.IsMatch(pattern, text, ignoreCase: false).ShouldBe(expected);
+        Wildmatch.IsMatch(pattern, text, ignoreCase: true).ShouldBe(expectedIgnoringCase);
+    }
+
+    [Theory]
+    [InlineData("README.md", "readme.MD")]
+    [InlineData("Café/Ä.txt", "café/ä.TXT")]
+    [InlineData("x", "[X]")]
+    [InlineData("x.txt", @"\X.txt")]
+    [InlineData("q", "[[:alpha:]]")]
+    public void Ignoring_case_folds_letters_in_the_pattern_and_the_text(string text, string pattern)
+    {
+        Wildmatch.IsMatch(pattern, text, ignoreCase: true).ShouldBeTrue();
+        Wildmatch.IsMatch(pattern, text.ToUpperInvariant(), ignoreCase: true).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("a/b", "*?", false)]
+    [InlineData("a/b", "*[ab]", false)]
+    [InlineData("ab/c", "**/*?", true)]
+    [InlineData("ab/c/d", "**/*[cd]", true)]
+    [InlineData("ab/cd", "*b/?d", true)]
+    public void A_single_star_stops_at_a_slash_but_a_double_star_continues(string text, string pattern, bool expected)
+    {
+        Wildmatch.IsMatch(pattern, text, ignoreCase: false).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("café", "caf?")]
+    [InlineData("naïve.txt", "na[ïi]ve.*")]
+    public void Matches_characters_rather_than_bytes(string text, string pattern)
+    {
+        Wildmatch.IsMatch(pattern, text, ignoreCase: false).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("[[:alpha:]")]
+    [InlineData("[[:nope:]]")]
+    [InlineData(@"[a\")]
+    [InlineData(@"[a-\")]
+    [InlineData("[a-")]
+    [InlineData("[[:alpha")]
+    public void A_malformed_set_matches_nothing(string pattern)
+    {
+        Wildmatch.IsMatch(pattern, "a", ignoreCase: false).ShouldBeFalse();
+        Wildmatch.IsMatch(pattern + "*", "a" + new string('b', 50), ignoreCase: false).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Many_stars_against_a_long_name_finish_quickly()
+    {
+        var name = new string('a', 4096);
+
+        Wildmatch.IsMatch("*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b", name, ignoreCase: false).ShouldBeFalse();
+        Wildmatch.IsMatch("**/*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b", "x/y/z/" + name, ignoreCase: false).ShouldBeFalse();
+    }
+}

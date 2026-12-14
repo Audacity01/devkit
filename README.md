@@ -29,8 +29,8 @@ previews before it writes.
   relative to now. It does **not** verify the signature.
 - **`devkit uuid`**: generate random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time.
 - **`devkit replace`**: find and replace in stdin, a file or a directory tree. It is a dry run unless `--apply` is
-  given, skips `.git`/`bin`/`obj`/`node_modules` and binary files, and keeps each file's encoding, BOM and line
-  endings.
+  given, skips `.git`/`bin`/`obj`/`node_modules` and binary files (and, with `--gitignore`, whatever `.gitignore`
+  excludes), and keeps each file's encoding, BOM and line endings.
 
 ## Quick start
 
@@ -312,6 +312,42 @@ unchanged. `--apply` writes each changed file to a temporary file and renames it
 crash never leaves a truncated file; symbolic links are written through, permissions are kept and read-only files are
 refused.
 
+`--gitignore` also skips what git would ignore, such as build output and logs:
+
+```console
+$ cat .gitignore
+build/
+*.log
+!keep.log
+$ devkit replace OrderService CheckoutService . --gitignore
+keep.log
+  1: OrderService: kept on purpose
+src/OrderService.cs
+  1: public class OrderService
+  3:     // OrderService handles orders
+Found 3 matches in 2 files. Dry run: nothing was written; add --apply to make the changes.
+```
+
+It reads the `.gitignore` in every directory it walks, plus those in the directories above it up to the top of the git
+work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
+
+- **Supported:** blank lines and `#` comments; `\` escapes such as `\#`, `\!` and an escaped trailing space; `!`
+  negation, where the last matching pattern wins and a deeper `.gitignore` overrides a parent one; a trailing `/` to
+  match directories only; a leading or inner `/` to anchor a pattern at its `.gitignore`'s directory (without one it
+  matches a name at any depth); `*`, `?`, sets such as `[a-z]`, `[!a-z]` and `[[:digit:]]`; and `**` in `**/name`,
+  `dir/**` and `a/**/b`. Files with CRLF line endings or a byte-order mark work.
+- **As in git:** a file inside an ignored directory cannot be re-included; patterns ignore case on Windows and macOS
+  (git's default `core.ignorecase` there) but not on Linux; a `.gitignore` that is a symbolic link is not read;
+  `.git`, whether a directory or a file, is always skipped; and inside a nested repository or submodule (a directory
+  with its own `.git`) only that repository's `.gitignore` files apply, as when git runs there.
+- **One difference:** when patterns ignore case, an upper-case letter in a set or after `\`, as in `[A]` or `\A`,
+  matches both `A` and `a`; git matches neither there.
+- **Not read:** `.git/info/exclude`, the global `core.excludesFile`, and git's index, so a tracked file that matches
+  a pattern is skipped although git keeps tracking it.
+- The directory you name is always searched, even if a parent `.gitignore` ignores it, and `bin`, `obj` and
+  `node_modules` stay skipped even if a pattern re-includes them. A `.gitignore` that cannot be read is reported and
+  its directory is skipped, with exit code 3.
+
 ### Exit codes
 
 | Code | Meaning |
@@ -332,7 +368,7 @@ flowchart LR
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter"]
+        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -360,20 +396,25 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   output directories, and refuses binary or non-UTF files rather than risk corrupting them. Files keep their
   encoding, byte-order mark and line endings, and are replaced with a write-then-rename so an interrupted run cannot
   truncate one. In the same spirit, text in an encoding the tool cannot be sure of is rejected, not guessed at.
+- **A small gitignore matcher instead of a library.** `Microsoft.Extensions.FileSystemGlobbing`, which handles
+  `--include` and `--exclude`, cannot express `.gitignore` rules: an exclude always wins over an include, so there is
+  no ordered `!` negation, and it has no `?`, no `[...]` sets and no directory-only patterns. `GitIgnoreMatcher` is a
+  port of git's own `wildmatch` plus git's precedence rules, checked against git's wildmatch test cases. It stays in
+  `DevKit.Core` without file-system access; the CLI finds and reads the `.gitignore` files as it walks.
 
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 630 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 910 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
 
 - xUnit v3 with Shouldly on Microsoft.Testing.Platform; table-driven cases cover RFC 4180 edge cases, RFC 4648 and
-  FIPS 180 test vectors, Unicode, BOMs and UTF-16/32 files.
+  FIPS 180 test vectors, git's wildmatch test suite, Unicode, BOMs and UTF-16/32 files.
 - CLI tests run `devkit` in-process with in-memory standard streams and only write inside temporary directories. Every
   `--help` page is compared with an approved snapshot in `tests/DevKit.Cli.Tests/Snapshots`.
-- Line coverage on Linux when this was written: 99.6% for `DevKit.Core` and 96.2% for the CLI. About half of the
+- Line coverage on Linux when this was written: 99.7% for `DevKit.Core` and 96.3% for the CLI. About half of the
   uncovered CLI lines bind the real console, which in-process tests cannot reach.
 
 On every push and pull request, [CI](.github/workflows/ci.yml) runs on Linux, Windows and macOS and enforces:
@@ -392,21 +433,20 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 | Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
 | `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot. |
 
-## Limitations and roadmap
+## Limitations
 
 - CSV values are always strings (no type inference), the delimiter is a single character and the quote is always `"`.
   Legacy encodings such as Windows-1252 must be converted to UTF-8 first (see the `iconv` example above).
 - JSON input must be UTF-8 and one document; comments and trailing commas are rejected. Large documents are held in
   memory.
-- `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped), does not read `.gitignore`
-  and does not follow symbolic links.
+- `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
+  links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
 - `base64 encode` writes one line and has no option to wrap it.
 - `jwt decode` reads signed JWTs (three parts) only, not encrypted ones (JWE). It never verifies signatures or
   enforces `exp`/`nbf`; it is for reading a token, not for deciding whether to trust it.
 - `uuid` creates versions 4 and 7 only; the name-based versions 3 and 5 and the older time-based versions 1 and 6
   are not offered.
 - Native binaries are not code-signed.
-- Possible next steps: a `.gitignore`-aware `replace`.
 
 ## License and credits
 

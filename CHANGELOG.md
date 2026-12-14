@@ -19,11 +19,18 @@ project uses [Semantic Versioning](https://semver.org/).
 - `devkit uuid` generates random (version 4) or time-ordered (version 7) UUIDs, one per line. `-n/--count` prints
   up to 10,000 at once, `--upper` and `--no-hyphens` change the format, and the version 7 UUIDs of one run are printed
   in ascending order even when several share a millisecond.
+- `replace --gitignore` skips the files and directories that `.gitignore` files exclude, following git's rules: the
+  `.gitignore` in each directory walked and those above it up to the top of the work tree, `!` negation where the last
+  match wins, directory-only and anchored patterns, `*`, `?`, `[...]` sets and `**`. A `.git` file, as used by
+  worktrees and submodules, is skipped like the `.git` directory, and inside a nested repository or submodule only
+  its own `.gitignore` files apply. The README lists what is and is not supported.
 
 ### Changed
 
 - `url encode` and `url decode`: when the value is omitted at a terminal, the usage error now says to pass the value
   instead of a file path.
+- With a single file or standard input, `--gitignore` is a usage error like `--include` and `--exclude`; the message
+  is now `--include, --exclude and --gitignore apply only when the path is a directory.`
 
 ## [1.0.0] - 2026-12-12
 
