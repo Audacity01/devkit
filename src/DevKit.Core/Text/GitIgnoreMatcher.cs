@@ -26,16 +26,18 @@ public sealed class GitIgnoreMatcher
     /// <summary>The name of the files that hold ignore patterns.</summary>
     public const string FileName = ".gitignore";
 
-    private readonly Dictionary<string, Pattern[]> _patterns = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Pattern[]> _patterns;
     private readonly Dictionary<string, Pattern[]>.AlternateLookup<ReadOnlySpan<char>> _patternsByDirectory;
 
     /// <summary>Creates a matcher with no patterns.</summary>
     /// <param name="ignoreCase">
     /// Whether patterns match regardless of case, like git with <c>core.ignorecase</c>, its default on Windows and macOS.
+    /// Directory names then match regardless of case too, so the patterns added for <c>src</c> apply to <c>SRC/a.txt</c>.
     /// </param>
     public GitIgnoreMatcher(bool ignoreCase)
     {
         IgnoreCase = ignoreCase;
+        _patterns = new(ignoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         _patternsByDirectory = _patterns.GetAlternateLookup<ReadOnlySpan<char>>();
     }
 

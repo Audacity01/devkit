@@ -158,6 +158,7 @@ public sealed class GitIgnoreMatcherTests
         matcher.IgnoreCase.ShouldBe(ignoreCase);
         matcher.IsIgnored("Web/app.log", isDirectory: false).ShouldBe(expected);
         matcher.IsIgnored("Web/build", isDirectory: true).ShouldBe(expected);
+        matcher.IsIgnored("WEB/app.log", isDirectory: false).ShouldBe(expected);
         matcher.IsIgnored(".GIT", isDirectory: true).ShouldBe(expected);
         matcher.IsIgnored("Web/app.txt", isDirectory: false).ShouldBeFalse();
     }
