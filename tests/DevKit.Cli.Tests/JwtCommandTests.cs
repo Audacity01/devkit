@@ -209,6 +209,25 @@ public sealed class JwtCommandTests
         result.Stderr.ShouldBe("error: The token contains whitespace; a JWT has none, so pass a single token on one line.\n");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Decode_escapes_control_characters_in_the_header_and_payload(bool json)
+    {
+        var token = Token("{\"sub\":\"\\u001b[2J\\u009b31m\"}", header: "{\"alg\":\"HS256\",\"kid\":\"\\u0007\"}");
+
+        string[] args = json ? ["jwt", "decode", token, "--json"] : ["jwt", "decode", token];
+
+        var result = await RunAsync(null, args);
+
+        result.ExitCode.ShouldBe(0);
+        result.Stdout.ShouldContain("\"sub\": \"\\u001B[2J\\u009B31m\"");
+        result.Stdout.ShouldContain("\"kid\": \"\\u0007\"");
+        result.Stdout.ShouldNotContain('\u001b');
+        result.Stdout.ShouldNotContain('\u009b');
+        result.Stdout.ShouldNotContain('\u0007');
+    }
+
     [Fact]
     public async Task Decode_rejects_invalid_json_with_exit_code_1()
     {
