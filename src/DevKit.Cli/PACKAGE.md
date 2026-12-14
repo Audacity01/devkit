@@ -13,7 +13,7 @@ dotnet tool install --global Audacity01.DevKit
 | `devkit base64 encode\|decode` | Streaming Base64 for files of any size |
 | `devkit hash compute\|verify\|compare` | SHA-256 (and others) checksums in `sha256sum` format |
 | `devkit url encode\|decode\|parse\|build` | Percent-encoding, URL parsing and query building |
-| `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply` |
+| `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply`; `--gitignore` skips ignored files |
 
 Every command reads standard input when the input is omitted or `-`, writes standard output unless `-o` is given,
 and exits with 0 (ok), 1 (invalid data or failed check), 2 (usage error) or 3 (I/O error).

@@ -3,6 +3,20 @@
 Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `replace --gitignore` skips the files and directories that `.gitignore` files exclude, following git's rules: the
+  `.gitignore` in each directory walked and those above it up to the top of the work tree, `!` negation where the last
+  match wins, directory-only and anchored patterns, `*`, `?`, `[...]` sets and `**`. A `.git` file, as used by
+  worktrees and submodules, is skipped like the `.git` directory. The README lists what is and is not supported.
+
+### Changed
+
+- With a single file or standard input, `--gitignore` is a usage error like `--include` and `--exclude`; the message
+  is now `--include, --exclude and --gitignore apply only when the path is a directory.`
+
 ## [1.0.0] - 2026-12-12
 
 The six console apps that made up this repository are replaced by one tool, `devkit`.
@@ -47,4 +61,5 @@ The six console apps that made up this repository are replaced by one tool, `dev
 
 - The standalone `tools/JsonFormatter`, `tools/CsvConverter`, `tools/Base64Tool` and `tools/TextReplacer` projects.
 
+[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Audacity01/devkit/releases/tag/v1.0.0
