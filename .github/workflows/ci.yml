@@ -110,4 +110,6 @@ jobs:
           ./publish/devkit url parse 'https://example.com/search?q=a+b' --json
           printf 'hello' | ./publish/devkit hash compute \
             | grep -qx '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  -'
+          ./publish/devkit uuid --version 7 --count 3 \
+            | grep -cE '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' | grep -qx 3
           ls -l publish/devkit
