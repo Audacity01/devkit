@@ -210,6 +210,7 @@ public sealed class WildmatchTests
     [InlineData("README.md", "readme.MD")]
     [InlineData("Café/Ä.txt", "café/ä.TXT")]
     [InlineData("x", "[X]")]
+    [InlineData("x.txt", @"\X.txt")]
     [InlineData("q", "[[:alpha:]]")]
     public void Ignoring_case_folds_letters_in_the_pattern_and_the_text(string text, string pattern)
     {

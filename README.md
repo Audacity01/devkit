@@ -235,6 +235,8 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
   (git's default `core.ignorecase` there) but not on Linux; a `.gitignore` that is a symbolic link is not read;
   `.git`, whether a directory or a file, is always skipped; and inside a nested repository or submodule (a directory
   with its own `.git`) only that repository's `.gitignore` files apply, as when git runs there.
+- **One difference:** when patterns ignore case, an upper-case letter in a set or after `\`, as in `[A]` or `\A`,
+  matches both `A` and `a`; git matches neither there.
 - **Not read:** `.git/info/exclude`, the global `core.excludesFile`, and git's index, so a tracked file that matches
   a pattern is skipped although git keeps tracking it.
 - The directory you name is always searched, even if a parent `.gitignore` ignores it, and `bin`, `obj` and

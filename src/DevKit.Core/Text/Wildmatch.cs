@@ -10,8 +10,8 @@ namespace DevKit.Core.Text;
 /// <remarks>
 /// A port of <c>dowild</c> in git's <c>wildmatch.c</c>, including its early exits that keep patterns with many stars
 /// fast. It differs in two details: it compares UTF-16 characters where git compares bytes, so <c>?</c> matches one
-/// character such as <c>é</c>; and when ignoring case, an upper-case letter listed in a set, as in <c>[X]</c>, matches
-/// either case, where git matches it against neither.
+/// character such as <c>é</c>; and when ignoring case, an upper-case letter listed in a set or escaped, as in
+/// <c>[X]</c> or <c>\X</c>, matches either case, where git (which folds only the text) matches it against neither.
 /// </remarks>
 internal static class Wildmatch
 {
