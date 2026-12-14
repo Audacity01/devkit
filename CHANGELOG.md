@@ -9,7 +9,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - base64: `--url` on `base64 encode` and `base64 decode` for base64url (RFC 4648 §5), the URL- and filename-safe
   alphabet used in JWTs: `-` and `_` instead of `+` and `/`. Encoding leaves out the `=` padding; decoding accepts it
-  or not, still streams, and rejects characters from the standard alphabet with exit code 1.
+  or not, still streams, and rejects any character outside the base64url alphabet, such as `+`, `/` or `%`, with exit
+  code 1.
 
 ## [1.0.0] - 2026-12-12
 
