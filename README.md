@@ -8,8 +8,10 @@ One .NET command-line tool, `devkit`, for everyday developer chores: format and 
 JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, and a find-and-replace that
 previews before it writes.
 
-> **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push, and the release
-> workflow publishes each tagged version to nuget.org through NuGet trusted publishing (no stored API key).
+> **Status:** v1.1.0, maintained. The tool is on nuget.org as
+> [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit): `dotnet tool install -g Audacity01.DevKit`.
+> CI builds the package on every push, and the release workflow publishes each tagged version to nuget.org through
+> NuGet trusted publishing (no stored API key).
 >
 > **Provenance:** started in March and April 2026 as six separate console apps in this repository (then named
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed
@@ -46,12 +48,12 @@ dotnet run --project src/DevKit.Cli -c Release --no-build -- --help
 ### Install
 
 ```bash
-# As a .NET global tool, built from this repository
+# As a .NET global tool from nuget.org
+dotnet tool install --global Audacity01.DevKit
+
+# Or built from this repository
 dotnet pack src/DevKit.Cli -c Release -o artifacts
 dotnet tool install --global --add-source ./artifacts Audacity01.DevKit
-
-# From nuget.org, once a release has been published there
-dotnet tool install --global Audacity01.DevKit
 ```
 
 Each tagged [release](https://github.com/Audacity01/devkit/releases) also carries self-contained native binaries
