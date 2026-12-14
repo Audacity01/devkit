@@ -1,6 +1,8 @@
 # DevKit
 
 [![CI](https://github.com/Audacity01/devkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Audacity01/devkit/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/Audacity01.DevKit)](https://www.nuget.org/packages/Audacity01.DevKit)
+[![NuGet downloads](https://img.shields.io/nuget/dt/Audacity01.DevKit)](https://www.nuget.org/packages/Audacity01.DevKit)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
@@ -36,6 +38,26 @@ previews before it writes.
 
 ## Quick start
 
+Install `devkit` from [nuget.org](https://www.nuget.org/packages/Audacity01.DevKit) as a .NET global tool. This
+needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) or newer:
+
+```bash
+dotnet tool install -g Audacity01.DevKit
+devkit --help
+```
+
+`dotnet tool update -g Audacity01.DevKit` upgrades it to the latest release, and
+`dotnet tool uninstall -g Audacity01.DevKit` removes it.
+
+### Native binaries
+
+Each tagged [release](https://github.com/Audacity01/devkit/releases) also carries self-contained native binaries
+(no .NET runtime needed) for `win-x64`, `linux-x64` and `osx-arm64`, plus a `SHA256SUMS` file:
+`sha256sum -c SHA256SUMS --ignore-missing`. The binaries are not code-signed, so macOS asks for confirmation the first
+time (or run `xattr -d com.apple.quarantine ./devkit`).
+
+### Build from source
+
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) (a newer SDK also works). CI runs the same build
 and tests, plus the checks listed under [Testing and quality](#testing-and-quality):
 
@@ -45,21 +67,12 @@ dotnet test --solution DevKit.slnx -c Release --no-build
 dotnet run --project src/DevKit.Cli -c Release --no-build -- --help
 ```
 
-### Install
+To install the tool you built instead of the published one:
 
 ```bash
-# As a .NET global tool from nuget.org
-dotnet tool install --global Audacity01.DevKit
-
-# Or built from this repository
 dotnet pack src/DevKit.Cli -c Release -o artifacts
-dotnet tool install --global --add-source ./artifacts Audacity01.DevKit
+dotnet tool install -g --add-source ./artifacts Audacity01.DevKit
 ```
-
-Each tagged [release](https://github.com/Audacity01/devkit/releases) also carries self-contained native binaries
-(no .NET runtime needed) for `win-x64`, `linux-x64` and `osx-arm64`, plus a `SHA256SUMS` file:
-`sha256sum -c SHA256SUMS --ignore-missing`. The binaries are not code-signed, so macOS asks for confirmation the first
-time (or run `xattr -d com.apple.quarantine ./devkit`).
 
 ## Usage
 
@@ -329,6 +342,8 @@ src/OrderService.cs
   3:     // OrderService handles orders
 Found 3 matches in 2 files. Dry run: nothing was written; add --apply to make the changes.
 ```
+
+Without `--gitignore`, the same run also lists `app.log` and `build/OrderService.txt` (5 matches in 4 files).
 
 It reads the `.gitignore` in every directory it walks, plus those in the directories above it up to the top of the git
 work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
