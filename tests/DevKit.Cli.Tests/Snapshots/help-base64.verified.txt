@@ -1,5 +1,5 @@
 Description:
-  Encode and decode Base64, streaming any size of input
+  Encode and decode Base64 or base64url, streaming any size of input
 
 Usage:
   devkit base64 [command] [options]
