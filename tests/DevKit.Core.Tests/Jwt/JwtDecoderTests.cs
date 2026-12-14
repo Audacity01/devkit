@@ -117,6 +117,7 @@ public sealed class JwtDecoderTests
     [InlineData("<h>..sig", "The JWT payload is empty.")]
     [InlineData("e+J.<p>.sig", "The JWT header is not valid base64url.")]
     [InlineData("<h>.eyJ hIjoxfQ.sig", "The JWT payload is not valid base64url.")]
+    [InlineData("<h>.eyJiIjoyfQ=.sig", "The JWT payload is not valid base64url.")]
     [InlineData("<h>.Zh.sig", "The JWT payload is not valid base64url.")]
     [InlineData("<h>.<p>.SflK/xwRJ", "The JWT signature is not valid base64url.")]
     [InlineData("<h>.<p>.S", "The JWT signature is not valid base64url.")]

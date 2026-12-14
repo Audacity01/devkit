@@ -42,6 +42,11 @@ public sealed class Base64UrlTextTests
     [InlineData("Zh")]
     [InlineData("Zg=x")]
     [InlineData("Zm=v")]
+    [InlineData("Zg=")]
+    [InlineData("Zm9vYg=")]
+    [InlineData("Zg===")]
+    [InlineData("Zm9v=")]
+    [InlineData("Zm9v====")]
     [InlineData("Zg%3D%3D")]
     [InlineData("é")]
     public void Rejects_text_that_is_not_base64url(string text)
