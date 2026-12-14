@@ -10,9 +10,11 @@ dotnet tool install --global Audacity01.DevKit
 |---|---|
 | `devkit json format\|minify\|validate` | Pretty-print, minify or validate JSON; non-ASCII text is kept readable |
 | `devkit csv to-json\|from-json\|stats` | Convert between RFC 4180 CSV and JSON; per-column statistics |
-| `devkit base64 encode\|decode` | Streaming Base64 for files of any size |
+| `devkit base64 encode\|decode` | Streaming Base64 for files of any size, or base64url with `--url` |
 | `devkit hash compute\|verify\|compare` | SHA-256 (and others) checksums in `sha256sum` format |
 | `devkit url encode\|decode\|parse\|build` | Percent-encoding, URL parsing and query building |
+| `devkit jwt decode` | Show a JWT's header, payload and `iat`/`nbf`/`exp` times; does not verify the signature |
+| `devkit uuid` | Random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time |
 | `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply`; `--gitignore` skips ignored files |
 
 Every command reads standard input when the input is omitted or `-`, writes standard output unless `-o` is given,

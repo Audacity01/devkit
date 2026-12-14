@@ -108,6 +108,13 @@ jobs:
           echo '{"name":"café","tags":["a","b"]}' | ./publish/devkit json format
           printf 'id,city\n1,München\n' | ./publish/devkit csv stats --json
           ./publish/devkit url parse 'https://example.com/search?q=a+b' --json
+          ./publish/devkit jwt decode --json \
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c' \
+            | grep '"utc": "2018-01-18T01:30:22Z"'
           printf 'hello' | ./publish/devkit hash compute \
             | grep -qx '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  -'
+          printf '<<???>>' | ./publish/devkit base64 encode --url | grep -qxF 'PDw_Pz8-Pg'
+          echo 'PDw_Pz8-Pg' | ./publish/devkit base64 decode --url | grep -qxF '<<???>>'
+          ./publish/devkit uuid --version 7 --count 3 \
+            | grep -cE '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' | grep -qx 3
           ls -l publish/devkit

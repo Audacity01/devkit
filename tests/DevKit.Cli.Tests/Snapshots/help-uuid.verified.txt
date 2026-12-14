@@ -1,0 +1,12 @@
+Description:
+  Generate random (version 4) or time-ordered (version 7) UUIDs, one per line
+
+Usage:
+  devkit uuid [options]
+
+Options:
+  -v, --version <4|7>  UUID version: 4 (random) or 7 (time-ordered: starts with a timestamp) [default: 4]
+  -n, --count <count>  How many UUIDs to print (1-10000) [default: 1]
+  --upper              Print uppercase hex digits
+  --no-hyphens         Print 32 hex digits without hyphens
+  -?, -h, --help       Show help and usage information

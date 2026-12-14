@@ -23,6 +23,15 @@ public sealed class UrlCommandTests
     }
 
     [Fact]
+    public async Task Encode_without_a_value_at_a_terminal_is_a_usage_error()
+    {
+        var result = await CliHarness.RunAsync("url", "encode");
+
+        result.ExitCode.ShouldBe(2);
+        result.Stderr.ShouldStartWith("error: no input: pass the value as an argument, or pipe it to standard input");
+    }
+
+    [Fact]
     public async Task Parse_prints_parts_and_decoded_parameters()
     {
         var result = await CliHarness.RunAsync("url", "parse", "https://example.com:8443/search?q=caf%C3%A9+au+lait&page=2#results");

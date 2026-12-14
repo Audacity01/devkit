@@ -18,19 +18,24 @@ internal static class CliHarness
     public static Task<CliResult> RunWithInputAsync(string stdin, params string[] args) =>
         RunAsync(args, Encoding.UTF8.GetBytes(stdin));
 
-    public static async Task<CliResult> RunAsync(string[] args, byte[]? stdin, CancellationToken? cancellationToken = null)
+    public static async Task<CliResult> RunAsync(
+        string[] args, byte[]? stdin, CancellationToken? cancellationToken = null, TimeProvider? timeProvider = null)
     {
         var stdout = new MemoryStream();
         var stderr = new StringWriter { NewLine = "\n" };
-        var console = CreateConsole(stdout, stderr, stdin);
+        var console = CreateConsole(stdout, stderr, stdin, timeProvider);
 
         var exitCode = await DevKitApp.RunAsync(
             args, console, HelpWidth, cancellationToken ?? TestContext.Current.CancellationToken);
         return new CliResult(exitCode, stdout.ToArray(), stderr.ToString());
     }
 
-    /// <summary>Creates a console over in-memory streams; with no arguments, one that reads nothing and discards output.</summary>
-    public static CliConsole CreateConsole(MemoryStream? stdout = null, TextWriter? stderr = null, byte[]? stdin = null)
+    /// <summary>
+    /// Creates a console over in-memory streams; with no arguments, one that reads nothing, discards output and uses
+    /// the system clock.
+    /// </summary>
+    public static CliConsole CreateConsole(
+        MemoryStream? stdout = null, TextWriter? stderr = null, byte[]? stdin = null, TimeProvider? timeProvider = null)
     {
         stdout ??= new MemoryStream();
         return new CliConsole
@@ -40,8 +45,15 @@ internal static class CliHarness
             Out = new StreamWriter(stdout, CliConsole.Utf8NoBom, 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" },
             Error = stderr ?? TextWriter.Null,
             IsInputRedirected = stdin is not null,
+            TimeProvider = timeProvider ?? TimeProvider.System,
         };
     }
+}
+
+/// <summary>A clock that always returns the same time.</summary>
+internal sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => utcNow;
 }
 
 /// <summary>A unique directory under the system temp path, deleted on dispose. CLI tests only write in here.</summary>

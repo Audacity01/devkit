@@ -7,6 +7,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- base64: `--url` on `base64 encode` and `base64 decode` for base64url (RFC 4648 §5), the URL- and filename-safe
+  alphabet used in JWTs: `-` and `_` instead of `+` and `/`. Encoding leaves out the `=` padding; decoding accepts it
+  or not, still streams, and rejects any character outside the base64url alphabet, such as `+`, `/` or `%`, with exit
+  code 1.
+- `jwt decode`: decodes a JSON Web Token from an argument or standard input (an optional `Bearer ` prefix and
+  surrounding whitespace are ignored) and pretty-prints its header and payload. The `iat`, `nbf` and `exp` claims are
+  shown in ISO 8601 UTC and relative to now ("expired 5 minutes ago", "expires in 2 hours"), with warnings for a time
+  claim that is not a number and for duplicate names. `--json` prints everything as one object. The signature is not
+  verified. A malformed token exits with 1.
+- `devkit uuid` generates random (version 4) or time-ordered (version 7) UUIDs, one per line. `-n/--count` prints
+  up to 10,000 at once, `--upper` and `--no-hyphens` change the format, and the version 7 UUIDs of one run are printed
+  in ascending order even when several share a millisecond.
 - `replace --gitignore` skips the files and directories that `.gitignore` files exclude, following git's rules: the
   `.gitignore` in each directory walked and those above it up to the top of the work tree, `!` negation where the last
   match wins, directory-only and anchored patterns, `*`, `?`, `[...]` sets and `**`. A `.git` file, as used by
@@ -15,6 +27,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `url encode` and `url decode`: when the value is omitted at a terminal, the usage error now says to pass the value
+  instead of a file path.
 - With a single file or standard input, `--gitignore` is a usage error like `--include` and `--exclude`; the message
   is now `--include, --exclude and --gitignore apply only when the path is a directory.`
 

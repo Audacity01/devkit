@@ -5,7 +5,8 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
 One .NET command-line tool, `devkit`, for everyday developer chores: format and validate JSON, convert CSV and
-JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace that previews before it writes.
+JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, and a find-and-replace that
+previews before it writes.
 
 > **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push, and the release
 > workflow publishes each tagged version to nuget.org through NuGet trusted publishing (no stored API key).
@@ -19,10 +20,14 @@ JSON, Base64, file checksums, URL encoding and parsing, and a find-and-replace t
 - **`devkit json`**: pretty-print, minify or validate JSON. Non-ASCII text stays readable (`é`, not `\u00e9`).
 - **`devkit csv`**: convert RFC 4180 CSV to JSON and back (quoted commas, escaped quotes, multi-line fields), and
   print per-column statistics.
-- **`devkit base64`**: encode and decode files of any size in a streaming way.
+- **`devkit base64`**: encode and decode files of any size in a streaming way, as standard Base64 or as base64url
+  (`--url`), the URL-safe form used in JWTs.
 - **`devkit hash`**: SHA-256 (or MD5/SHA-1/SHA-384/SHA-512) checksums in `sha256sum` format; verify a download
   against a published digest; compare two files.
 - **`devkit url`**: percent-encode and decode, parse a URL into parts, build a URL with encoded query parameters.
+- **`devkit jwt`**: decode a JSON Web Token's header and payload and show its `iat`, `nbf` and `exp` times in UTC and
+  relative to now. It does **not** verify the signature.
+- **`devkit uuid`**: generate random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time.
 - **`devkit replace`**: find and replace in stdin, a file or a directory tree. It is a dry run unless `--apply` is
   given, skips `.git`/`bin`/`obj`/`node_modules` and binary files (and, with `--gitignore`, whatever `.gitignore`
   excludes), and keeps each file's encoding, BOM and line endings.
@@ -138,9 +143,20 @@ aGVsbG8=
 $ echo aGVsbG8= | devkit base64 decode
 hello
 $ devkit base64 encode photo.jpg -o photo.b64 && devkit base64 decode photo.b64 -o copy.jpg
+$ printf '<<???>>' | devkit base64 encode
+PDw/Pz8+Pg==
+$ printf '<<???>>' | devkit base64 encode --url
+PDw_Pz8-Pg
+$ echo eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIn0 | devkit base64 decode --url
+{"sub":"1234567890","name":"John Doe"}
 ```
 
 Whitespace and line breaks in the input are ignored when decoding; truncated input is an error.
+
+`--url` switches either command to base64url (RFC 4648 §5), the URL- and filename-safe alphabet used in JWTs and
+URLs: `-` and `_` take the place of `+` and `/`. `encode --url` leaves out the `=` padding, and `decode --url` accepts
+input with or without it. A `+` or `/` in base64url input, or a `-` or `_` in standard Base64, is invalid input
+(exit code 1).
 
 ### Checksums
 
@@ -179,6 +195,95 @@ https://api.example.com/search?q=dotnet%20tools&tag=c%23#top
 ```
 
 `parse --json` prints the same parts as JSON.
+
+### JWTs
+
+```console
+$ TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTQyIiwibmFtZSI6Ilpvw6siLCJzY29wZSI6Im9yZGVyczpyZWFkIiwiaWF0IjoxNzk3MjI0NDAwLCJleHAiOjE3OTcyMjgwMDB9.zJK3ymIrsRpQWYpj0VANpj4uvpjPaaPsWsL4PLo3TBs
+$ devkit jwt decode "$TOKEN"
+Header:
+{
+  "alg": "HS256",
+  "typ": "JWT"
+}
+
+Payload:
+{
+  "sub": "user-42",
+  "name": "Zoë",
+  "scope": "orders:read",
+  "iat": 1797224400,
+  "exp": 1797228000
+}
+
+Times (UTC):
+  iat  2026-12-14T05:00:00Z  issued 43 minutes ago
+  exp  2026-12-14T06:00:00Z  expires in 16 minutes
+
+Signature (not verified): zJK3ymIrsRpQWYpj0VANpj4uvpjPaaPsWsL4PLo3TBs
+$ echo "Bearer $TOKEN" | devkit jwt decode --json
+{
+  "header": {
+    "alg": "HS256",
+    "typ": "JWT"
+  },
+  "payload": {
+    "sub": "user-42",
+    "name": "Zoë",
+    "scope": "orders:read",
+    "iat": 1797224400,
+    "exp": 1797228000
+  },
+  "signature": "zJK3ymIrsRpQWYpj0VANpj4uvpjPaaPsWsL4PLo3TBs",
+  "signatureVerified": false,
+  "times": {
+    "iat": {
+      "utc": "2026-12-14T05:00:00Z",
+      "relative": "issued 43 minutes ago"
+    },
+    "exp": {
+      "utc": "2026-12-14T06:00:00Z",
+      "relative": "expires in 16 minutes"
+    }
+  }
+}
+$ devkit jwt decode eyJhbGciOiJIUzI1NiJ9.e30
+error: The input is not a JWT: it should have three parts separated by dots (header.payload.signature) but has 2.
+```
+
+**`jwt decode` does not verify the signature.** It shows what a token claims, not whether the token is genuine, so
+never use its output to decide whether to trust one; verify tokens with your JWT library and the key.
+
+The token can be an argument or standard input (piping it in, for example from the clipboard, keeps it out of your
+shell history), with or without a `Bearer ` prefix and surrounding whitespace. The `iat`, `nbf` and `exp` claims are
+shown in ISO 8601 UTC and relative to the current time, so the relative lines above depend on when you run it; a time
+claim that is not a number, or a name that appears twice, gets a warning on standard error. `--json` prints the
+header, payload, signature and times as one object. A malformed token exits with 1, and so does whitespace inside
+the token (two tokens, or one wrapped across lines); encrypted tokens (JWE, five parts) are not supported.
+
+### UUIDs
+
+```console
+$ devkit uuid
+a2f890ff-6e72-42f3-a27a-f69a153fa838
+$ devkit uuid --version 7 --count 3
+01a27312-ee41-795d-834a-69cbdf3d2861
+01a27312-ee41-7d18-9673-fc75aff3d225
+01a27312-ee41-7e34-bb18-a6c9c12e1d85
+$ devkit uuid -n 2 --upper --no-hyphens
+DC1D8502B2BA419B9AF1B0C98CF63450
+8591A32382B7431EA8E00AA826F719E3
+$ devkit uuid --count 0
+error: '0' is not a valid count: use a whole number from 1 to 10000.
+Run 'devkit uuid --help' for usage.
+```
+
+`-v/--version 4` (the default) is 122 random bits. `--version 7` starts with a 48-bit Unix timestamp in milliseconds
+(`01a27312-ee41` above), so the values sort by creation time; as database keys, new rows go to the end of an index
+instead of a random page. The UUIDs of one run come out in ascending order, even when several share a millisecond.
+`-n/--count` takes 1 to 10000, and the output is lowercase with hyphens unless `--upper` or `--no-hyphens` is given.
+UUIDs are identifiers, not secrets: do not use them as access tokens, and note that a version 7 UUID shows when it
+was made.
 
 ### Find and replace
 
@@ -259,11 +364,11 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 flowchart LR
     shell(["shell or script"]) -- "arguments, stdin" --> parse
     subgraph cli ["DevKit.Cli (the devkit executable)"]
-        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, replace"]
+        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, uuid, replace"]
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools,<br/>TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
+        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -300,7 +405,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 600 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 910 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -328,7 +433,7 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 | Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
 | `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot. |
 
-## Limitations and roadmap
+## Limitations
 
 - CSV values are always strings (no type inference), the delimiter is a single character and the quote is always `"`.
   Legacy encodings such as Windows-1252 must be converted to UTF-8 first (see the `iconv` example above).
@@ -336,9 +441,12 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
   memory.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
   links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
-- Base64 uses the standard alphabet only (no base64url) and does not wrap lines.
+- `base64 encode` writes one line and has no option to wrap it.
+- `jwt decode` reads signed JWTs (three parts) only, not encrypted ones (JWE). It never verifies signatures or
+  enforces `exp`/`nbf`; it is for reading a token, not for deciding whether to trust it.
+- `uuid` creates versions 4 and 7 only; the name-based versions 3 and 5 and the older time-based versions 1 and 6
+  are not offered.
 - Native binaries are not code-signed.
-- Possible next steps: base64url.
 
 ## License and credits
 
