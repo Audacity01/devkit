@@ -22,7 +22,7 @@
     <NuGetAuditLevel>low</NuGetAuditLevel>
 
     <IsPackable>false</IsPackable>
-    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionPrefix>1.1.0</VersionPrefix>
     <Authors>Vaibhav Joshi</Authors>
     <Copyright>Copyright (c) 2026 Vaibhav Joshi</Copyright>
     <RepositoryUrl>https://github.com/Audacity01/devkit</RepositoryUrl>
