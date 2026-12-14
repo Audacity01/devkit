@@ -16,6 +16,9 @@ project uses [Semantic Versioning](https://semver.org/).
   shown in ISO 8601 UTC and relative to now ("expired 5 minutes ago", "expires in 2 hours"), with warnings for a time
   claim that is not a number and for duplicate names. `--json` prints everything as one object. The signature is not
   verified. A malformed token exits with 1.
+- `devkit uuid` generates random (version 4) or time-ordered (version 7) UUIDs, one per line. `-n/--count` prints
+  up to 10,000 at once, `--upper` and `--no-hyphens` change the format, and the version 7 UUIDs of one run are printed
+  in ascending order even when several share a millisecond.
 
 ### Changed
 

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Stream-based services behind the devkit CLI: JSON, CSV, Base64, hashing, URLs, JWT decoding and text replacement.</Description>
+    <Description>Stream-based services behind the devkit CLI: JSON, CSV, Base64, hashing, URLs, JWT decoding, UUIDs and text replacement.</Description>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 

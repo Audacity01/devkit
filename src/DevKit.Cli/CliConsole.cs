@@ -27,7 +27,7 @@ internal sealed class CliConsole
     /// <summary>Gets a value indicating whether standard input is piped or redirected rather than a terminal.</summary>
     public required bool IsInputRedirected { get; init; }
 
-    /// <summary>Gets the clock for commands that compare times with now (<c>jwt decode</c>).</summary>
+    /// <summary>Gets the clock for commands that read the time (<c>jwt decode</c> and <c>uuid --version 7</c>).</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>Creates a console bound to the process's real standard streams.</summary>
