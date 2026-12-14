@@ -1,7 +1,9 @@
 name: Release
 
 # Runs when a version tag such as v1.0.0 is pushed. It attaches native binaries, the NuGet package and
-# SHA256SUMS to a GitHub release, then pushes the package to nuget.org only if a NUGET_API_KEY secret exists.
+# SHA256SUMS to a GitHub release, then pushes the package to nuget.org with NuGet trusted publishing: the job
+# exchanges a GitHub OIDC token for a short-lived API key, so no long-lived key is stored anywhere. The matching
+# policy on nuget.org trusts owner Audacity01, repository devkit and workflow file release.yml.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
@@ -125,11 +127,12 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "${prerelease[@]}"
 
   nuget:
-    name: Publish to nuget.org (only when NUGET_API_KEY is set)
+    name: Publish to nuget.org (trusted publishing)
     needs: github-release
     runs-on: ubuntu-latest
-    env:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    permissions:
+      contents: read
+      id-token: write # lets NuGet/login request the GitHub OIDC token it exchanges for a short-lived key
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -137,16 +140,18 @@ jobs:
           path: dist
 
       - uses: actions/setup-dotnet@v6
-        if: env.NUGET_API_KEY != ''
         with:
           dotnet-version: 10.0.x
 
+      - name: Log in to nuget.org
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: Audacity01
+
       - name: Push the package
-        if: env.NUGET_API_KEY != ''
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: >-
           dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY"
           --source https://api.nuget.org/v3/index.json --skip-duplicate
-
-      - name: Skip publishing
-        if: env.NUGET_API_KEY == ''
-        run: echo "::notice::NUGET_API_KEY is not set, so the package was attached to the GitHub release but not pushed to nuget.org."
