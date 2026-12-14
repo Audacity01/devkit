@@ -200,6 +200,16 @@ public sealed class JwtCommandTests
     }
 
     [Fact]
+    public async Task Decode_rejects_two_tokens_on_standard_input()
+    {
+        var result = await RunAsync($"{s_token}\n{s_token}\n", "jwt", "decode");
+
+        result.ExitCode.ShouldBe(1);
+        result.Stdout.ShouldBeEmpty();
+        result.Stderr.ShouldBe("error: The token contains whitespace; a JWT has none, so pass a single token on one line.\n");
+    }
+
+    [Fact]
     public async Task Decode_rejects_invalid_json_with_exit_code_1()
     {
         var result = await RunAsync(null, "jwt", "decode", Token("""{"sub":}"""), "--json");

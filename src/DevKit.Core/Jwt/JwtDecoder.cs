@@ -101,7 +101,22 @@ public static class JwtDecoder
             text = text[BearerScheme.Length..].TrimStart();
         }
 
-        return text.IsEmpty ? throw new FormatException("The token is empty.") : text.ToString();
+        if (text.IsEmpty)
+        {
+            throw new FormatException("The token is empty.");
+        }
+
+        // A JWT never contains whitespace. Without this check, two tokens on separate lines would split into five
+        // parts and be reported as an encrypted JWT, and a token wrapped across lines as bad base64url.
+        foreach (var c in text)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                throw new FormatException("The token contains whitespace; a JWT has none, so pass a single token on one line.");
+            }
+        }
+
+        return text.ToString();
     }
 
     private static JsonElement DecodeJsonObject(string part, string name, List<string> warnings)
