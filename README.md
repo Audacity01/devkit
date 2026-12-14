@@ -8,8 +8,8 @@ One .NET command-line tool, `devkit`, for everyday developer chores: format and 
 JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, and a find-and-replace that previews before it
 writes.
 
-> **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push; it is not on
-> nuget.org yet. The release workflow publishes it once a `NUGET_API_KEY` secret is configured.
+> **Status:** v1.0.0, maintained. CI builds the NuGet package (`Audacity01.DevKit`) on every push, and the release
+> workflow publishes each tagged version to nuget.org through NuGet trusted publishing (no stored API key).
 >
 > **Provenance:** started in March and April 2026 as six separate console apps in this repository (then named
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed
@@ -20,7 +20,8 @@ writes.
 - **`devkit json`**: pretty-print, minify or validate JSON. Non-ASCII text stays readable (`é`, not `\u00e9`).
 - **`devkit csv`**: convert RFC 4180 CSV to JSON and back (quoted commas, escaped quotes, multi-line fields), and
   print per-column statistics.
-- **`devkit base64`**: encode and decode files of any size in a streaming way.
+- **`devkit base64`**: encode and decode files of any size in a streaming way, as standard Base64 or as base64url
+  (`--url`), the URL-safe form used in JWTs.
 - **`devkit hash`**: SHA-256 (or MD5/SHA-1/SHA-384/SHA-512) checksums in `sha256sum` format; verify a download
   against a published digest; compare two files.
 - **`devkit url`**: percent-encode and decode, parse a URL into parts, build a URL with encoded query parameters.
@@ -141,9 +142,20 @@ aGVsbG8=
 $ echo aGVsbG8= | devkit base64 decode
 hello
 $ devkit base64 encode photo.jpg -o photo.b64 && devkit base64 decode photo.b64 -o copy.jpg
+$ printf '<<???>>' | devkit base64 encode
+PDw/Pz8+Pg==
+$ printf '<<???>>' | devkit base64 encode --url
+PDw_Pz8-Pg
+$ echo eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIn0 | devkit base64 decode --url
+{"sub":"1234567890","name":"John Doe"}
 ```
 
 Whitespace and line breaks in the input are ignored when decoding; truncated input is an error.
+
+`--url` switches either command to base64url (RFC 4648 §5), the URL- and filename-safe alphabet used in JWTs and
+URLs: `-` and `_` take the place of `+` and `/`. `encode --url` leaves out the `=` padding, and `decode --url` accepts
+input with or without it. A `+` or `/` in base64url input, or a `-` or `_` in standard Base64, is invalid input
+(exit code 1).
 
 ### Checksums
 
@@ -327,7 +339,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 470 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 550 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -352,7 +364,7 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 | Name | Where | Purpose |
 |---|---|---|
-| `NUGET_API_KEY` | GitHub Actions secret, optional | Lets the release workflow push the package to nuget.org. Without it the package is only attached to the GitHub release. |
+| Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
 | `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot. |
 
 ## Limitations and roadmap
@@ -363,12 +375,11 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
   memory.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped), does not read `.gitignore`
   and does not follow symbolic links.
-- Base64 uses the standard alphabet only (no base64url) and does not wrap lines.
+- `base64 encode` writes one line and has no option to wrap it.
 - `jwt decode` reads signed JWTs (three parts) only, not encrypted ones (JWE). It never verifies signatures or
   enforces `exp`/`nbf`; it is for reading a token, not for deciding whether to trust it.
 - Native binaries are not code-signed.
-- Possible next steps: NuGet trusted publishing (OIDC) instead of an API key, base64url, and a `.gitignore`-aware
-  `replace`.
+- Possible next steps: a `.gitignore`-aware `replace`.
 
 ## License and credits
 

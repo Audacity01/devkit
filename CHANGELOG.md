@@ -7,6 +7,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- base64: `--url` on `base64 encode` and `base64 decode` for base64url (RFC 4648 §5), the URL- and filename-safe
+  alphabet used in JWTs: `-` and `_` instead of `+` and `/`. Encoding leaves out the `=` padding; decoding accepts it
+  or not, still streams, and rejects any character outside the base64url alphabet, such as `+`, `/` or `%`, with exit
+  code 1.
 - `jwt decode`: decodes a JSON Web Token from an argument or standard input (an optional `Bearer ` prefix and
   surrounding whitespace are ignored) and pretty-prints its header and payload. The `iat`, `nbf` and `exp` claims are
   shown in ISO 8601 UTC and relative to now ("expired 5 minutes ago", "expires in 2 hours"), with warnings for a time

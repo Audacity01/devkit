@@ -11,7 +11,7 @@ Options:
 Commands:
   json                                 Format, minify and validate JSON
   csv                                  Convert between CSV (RFC 4180) and JSON, and summarise CSV files
-  base64                               Encode and decode Base64, streaming any size of input
+  base64                               Encode and decode Base64 or base64url, streaming any size of input
   hash                                 Compute, verify and compare file checksums
   url                                  Percent-encode, decode, parse and build URLs
   jwt                                  Decode JSON Web Tokens (signatures are NOT verified)

@@ -113,4 +113,6 @@ jobs:
             | grep '"utc": "2018-01-18T01:30:22Z"'
           printf 'hello' | ./publish/devkit hash compute \
             | grep -qx '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  -'
+          printf '<<???>>' | ./publish/devkit base64 encode --url | grep -qxF 'PDw_Pz8-Pg'
+          echo 'PDw_Pz8-Pg' | ./publish/devkit base64 decode --url | grep -qxF '<<???>>'
           ls -l publish/devkit

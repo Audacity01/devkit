@@ -51,7 +51,7 @@ public static class JwtDecoder
         var warnings = new List<string>();
         var header = DecodeJsonObject(parts[0], "header", warnings);
         var payload = DecodeJsonObject(parts[1], "payload", warnings);
-        if (parts[2].Length > 0 && !Base64UrlText.TryDecode(parts[2], out _))
+        if (parts[2].Length > 0 && !Base64Codec.TryDecodeUrl(parts[2], out _))
         {
             throw new FormatException("The JWT signature is not valid base64url.");
         }
@@ -126,7 +126,7 @@ public static class JwtDecoder
             throw new FormatException($"The JWT {name} is empty.");
         }
 
-        if (!Base64UrlText.TryDecode(part, out var utf8))
+        if (!Base64Codec.TryDecodeUrl(part, out var utf8))
         {
             throw new FormatException($"The JWT {name} is not valid base64url.");
         }
