@@ -242,10 +242,11 @@ error: The input is not a JWT: it should have three parts separated by dots (hea
 never use its output to decide whether to trust one; verify tokens with your JWT library and the key.
 
 The token can be an argument or standard input (piping it in, for example from the clipboard, keeps it out of your
-shell history), with or without a `Bearer ` prefix and surrounding whitespace. The `iat`, `nbf` and `exp` claims are shown in ISO 8601 UTC and relative to the
-current time; a time claim that is not a number, or a name that appears twice, gets a warning on standard error.
-`--json` prints the header, payload, signature and times as one object. A malformed token exits with 1; encrypted
-tokens (JWE, five parts) are not supported.
+shell history), with or without a `Bearer ` prefix and surrounding whitespace. The `iat`, `nbf` and `exp` claims are
+shown in ISO 8601 UTC and relative to the current time, so the relative lines above depend on when you run it; a time
+claim that is not a number, or a name that appears twice, gets a warning on standard error. `--json` prints the
+header, payload, signature and times as one object. A malformed token exits with 1, and so does whitespace inside
+the token (two tokens, or one wrapped across lines); encrypted tokens (JWE, five parts) are not supported.
 
 ### Find and replace
 
@@ -326,7 +327,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 460 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 470 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
