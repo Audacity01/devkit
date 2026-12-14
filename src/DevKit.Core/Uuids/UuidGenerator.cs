@@ -43,7 +43,10 @@ public static class UuidGenerator
     /// <summary>Creates one UUID.</summary>
     /// <param name="version">The version to create.</param>
     /// <param name="timeProvider">The clock a version 7 UUID takes its timestamp from; the system clock by default.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="version"/> is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="version"/> is not a defined value, or a version 7 UUID is asked for and the clock reads a time
+    /// before 1970, which the 48-bit Unix timestamp cannot hold.
+    /// </exception>
     public static Guid Create(UuidVersion version, TimeProvider? timeProvider = null) => version switch
     {
         UuidVersion.Random => Guid.NewGuid(),
@@ -57,8 +60,8 @@ public static class UuidGenerator
     /// asks of batches. A version 4 batch is left in the order it was created.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="count"/> is less than 1 or greater than <see cref="MaxCount"/>, or <paramref name="version"/>
-    /// is not a defined value.
+    /// <paramref name="count"/> is less than 1 or greater than <see cref="MaxCount"/>, <paramref name="version"/>
+    /// is not a defined value, or the clock reads a time before 1970 (see <see cref="Create"/>).
     /// </exception>
     public static Guid[] CreateBatch(UuidVersion version, int count, TimeProvider? timeProvider = null)
     {
@@ -100,7 +103,9 @@ public static class UuidGenerator
     /// <param name="options">The version, count and format.</param>
     /// <param name="timeProvider">The clock version 7 UUIDs take their timestamps from; the system clock by default.</param>
     /// <param name="cancellationToken">Cancels the write between lines.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The count or version in <paramref name="options"/> is out of range.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The count or version in <paramref name="options"/> is out of range, or the clock reads a time before 1970.
+    /// </exception>
     public static async Task WriteAsync(
         TextWriter output, UuidOptions options, TimeProvider? timeProvider = null, CancellationToken cancellationToken = default)
     {
