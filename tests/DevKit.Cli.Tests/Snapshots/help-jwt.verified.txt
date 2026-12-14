@@ -1,0 +1,11 @@
+Description:
+  Decode JSON Web Tokens (signatures are NOT verified)
+
+Usage:
+  devkit jwt [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  decode <token>  Show a JWT's header, payload and iat/nbf/exp times; the signature is NOT verified

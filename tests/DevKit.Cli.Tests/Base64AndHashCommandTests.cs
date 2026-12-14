@@ -39,6 +39,85 @@ public sealed class Base64AndHashCommandTests
         result.Stderr.ShouldBe("error: The Base64 input is truncated: its length is not a multiple of 4.\n");
     }
 
+    [Theory]
+    [InlineData("--url")]
+    [InlineData("-", "--url")]
+    public async Task Base64_url_encodes_stdin_without_padding(params string[] options)
+    {
+        var result = await CliHarness.RunWithInputAsync("<<???>>", ["base64", "encode", .. options]);
+
+        result.ExitCode.ShouldBe(0);
+        result.Stdout.ShouldBe("PDw_Pz8-Pg\n");
+        result.Stderr.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("PDw_Pz8-Pg")]
+    [InlineData("PDw_Pz8-Pg==")]
+    [InlineData("PDw_\r\nPz8-\r\nPg\r\n")]
+    public async Task Base64_url_decodes_stdin_with_or_without_padding(string input)
+    {
+        var result = await CliHarness.RunWithInputAsync(input, "base64", "decode", "--url");
+
+        result.ExitCode.ShouldBe(0);
+        result.Stdout.ShouldBe("<<???>>");
+        result.Stderr.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Base64_url_round_trips_binary_files()
+    {
+        using var temp = new TempDirectory();
+        var data = RandomNumberGenerator.GetBytes(200_002);
+        var original = temp.WriteBytes("blob.bin", data);
+        var encoded = temp.PathOf("blob.b64url");
+        var decoded = temp.PathOf("blob.out");
+
+        (await CliHarness.RunAsync("base64", "encode", "--url", original, "-o", encoded)).ExitCode.ShouldBe(0);
+        (await CliHarness.RunAsync("base64", "decode", encoded, "--url", "-o", decoded)).ExitCode.ShouldBe(0);
+
+        File.ReadAllBytes(decoded).ShouldBe(data);
+        File.ReadAllText(encoded).ShouldBe(
+            Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_') + "\n");
+    }
+
+    [Theory]
+    [InlineData("PDw/Pz8+Pg==", "error: The input is not valid base64url.\n")]
+    [InlineData("PDw_Pz8-Pg=", "error: The input is not valid base64url.\n")]
+    [InlineData("PDw_Pz8-Pg%%", "error: The input is not valid base64url.\n")]
+    [InlineData("PDw_Pz8-P", "error: The base64url input is truncated: its length is one more than a multiple of 4.\n")]
+    public async Task Base64_url_decode_of_invalid_input_fails(string input, string error)
+    {
+        var result = await CliHarness.RunWithInputAsync(input, "base64", "decode", "--url");
+
+        result.ExitCode.ShouldBe(1);
+        result.Stderr.ShouldBe(error);
+    }
+
+    [Fact]
+    public async Task Base64_url_decode_failure_leaves_no_output_file()
+    {
+        using var temp = new TempDirectory();
+        var input = temp.Write("token.txt", "PDw_Pz8-P");
+        var output = temp.PathOf("token.bin");
+
+        var result = await CliHarness.RunAsync("base64", "decode", "--url", input, "-o", output);
+
+        result.ExitCode.ShouldBe(1);
+        result.Stdout.ShouldBeEmpty();
+        Directory.GetFiles(temp.Root).ShouldBe(new[] { input });
+    }
+
+    [Fact]
+    public async Task Base64_decode_without_url_rejects_base64url_input()
+    {
+        var result = await CliHarness.RunWithInputAsync("PDw_Pz8-Pg==", "base64", "decode");
+
+        result.ExitCode.ShouldBe(1);
+        result.Stdout.ShouldBeEmpty();
+        result.Stderr.ShouldBe("error: The input is not valid Base64.\n");
+    }
+
     [Fact]
     public async Task Hash_compute_prints_sha256sum_lines()
     {

@@ -9,4 +9,5 @@ Arguments:
 
 Options:
   -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  --url                Encode as base64url (RFC 4648): - and _ instead of + and /, without = padding
   -?, -h, --help       Show help and usage information

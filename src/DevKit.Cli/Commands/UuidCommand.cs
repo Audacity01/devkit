@@ -45,7 +45,7 @@ internal static class UuidCommand
 
             // Buffered, unlike console.Out, which flushes on every write: up to 10,000 lines become a few writes.
             await using var output = new StreamWriter(console.StandardOutput, CliConsole.Utf8NoBom, bufferSize: 16384, leaveOpen: true);
-            await UuidGenerator.WriteAsync(output, options, cancellationToken: ct);
+            await UuidGenerator.WriteAsync(output, options, console.TimeProvider, ct);
             return ExitCodes.Success;
         });
         return command;

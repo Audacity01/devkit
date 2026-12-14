@@ -1,0 +1,13 @@
+Description:
+  Show a JWT's header, payload and iat/nbf/exp times; the signature is NOT verified
+
+Usage:
+  devkit jwt decode [<token>] [options]
+
+Arguments:
+  <token>  JWT to decode, optionally prefixed with 'Bearer '; omit or use - to read standard input (surrounding
+           whitespace is ignored)
+
+Options:
+  --json          Print the header, payload, signature and times as one JSON object
+  -?, -h, --help  Show help and usage information

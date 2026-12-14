@@ -60,12 +60,20 @@ internal static class CliIO
         new(OpenInput(path, console), s_strictUtf8, detectEncodingFromByteOrderMarks: true, BufferSize);
 
     /// <summary>Reads a short value from an argument or, when it is omitted or <c>-</c>, from standard input.</summary>
-    /// <remarks>One trailing line break is removed from piped input, because <c>echo</c> adds one.</remarks>
+    /// <remarks>
+    /// One trailing line break is removed from piped input, because <c>echo</c> adds one. Omitting the value while
+    /// standard input is a terminal is a usage error, as in <see cref="OpenInput"/>.
+    /// </remarks>
     public static async Task<string> ReadValueAsync(string? value, CliConsole console, CancellationToken cancellationToken)
     {
         if (!IsStdio(value))
         {
             return value!;
+        }
+
+        if (value is null && !console.IsInputRedirected)
+        {
+            throw new UsageException("no input: pass the value as an argument, or pipe it to standard input ('-' reads it explicitly)");
         }
 
         using var reader = OpenTextInput(value, console);

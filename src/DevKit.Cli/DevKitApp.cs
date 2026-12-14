@@ -14,13 +14,14 @@ internal static class DevKitApp
     /// <summary>Builds the root command.</summary>
     public static Command BuildRootCommand(CliConsole console)
     {
-        var root = new Command("devkit", "Everyday developer utilities: JSON, CSV, Base64, checksums, URLs, UUIDs and find-and-replace.")
+        var root = new Command("devkit", "Everyday developer utilities: JSON, CSV, Base64, checksums, URLs, JWTs, UUIDs and find-and-replace.")
         {
             JsonCommands.Create(console),
             CsvCommands.Create(console),
             Base64Commands.Create(console),
             HashCommands.Create(console),
             UrlCommands.Create(console),
+            JwtCommands.Create(console),
             UuidCommand.Create(console),
             ReplaceCommand.Create(console),
         };

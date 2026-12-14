@@ -38,6 +38,18 @@ public sealed class UuidCommandTests
         timestamps[^1].ShouldBeLessThanOrEqualTo(after);
     }
 
+    [Fact]
+    public async Task Version_7_takes_its_timestamp_from_the_console_clock()
+    {
+        var now = new DateTimeOffset(2026, 12, 14, 5, 0, 0, 123, TimeSpan.Zero);
+
+        var result = await CliHarness.RunAsync(
+            ["uuid", "--version", "7", "--count", "3"], stdin: null, timeProvider: new FixedTimeProvider(now));
+
+        result.ExitCode.ShouldBe(0);
+        Lines(result).ShouldAllBe(line => TimestampOf(line) == now.ToUnixTimeMilliseconds());
+    }
+
     [Theory]
     [InlineData(new string[0], '4', false, true)]
     [InlineData(new[] { "--upper" }, '4', true, true)]
