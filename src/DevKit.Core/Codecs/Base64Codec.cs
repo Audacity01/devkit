@@ -141,6 +141,12 @@ public static class Base64Codec
             throw InvalidInput(variant);
         }
 
+        // .NET's Base64Url also takes '%' as padding, anywhere it would take '='. RFC 4648 pads with '=' only.
+        if (variant == Base64Variant.Url && text.Contains((byte)'%'))
+        {
+            throw InvalidInput(variant);
+        }
+
         var status = variant == Base64Variant.Url
             ? Base64Url.DecodeFromUtf8(text, destination, out _, out var written)
             : Base64.DecodeFromUtf8(text, destination, out _, out written);

@@ -84,6 +84,7 @@ public sealed class Base64AndHashCommandTests
     [Theory]
     [InlineData("PDw/Pz8+Pg==", "error: The input is not valid base64url.\n")]
     [InlineData("PDw_Pz8-Pg=", "error: The input is not valid base64url.\n")]
+    [InlineData("PDw_Pz8-Pg%%", "error: The input is not valid base64url.\n")]
     [InlineData("PDw_Pz8-P", "error: The base64url input is truncated: its length is one more than a multiple of 4.\n")]
     public async Task Base64_url_decode_of_invalid_input_fails(string input, string error)
     {
