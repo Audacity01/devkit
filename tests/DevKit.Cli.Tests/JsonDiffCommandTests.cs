@@ -236,16 +236,55 @@ public sealed class JsonDiffCommandTests
     }
 
     [Fact]
-    public async Task Repeated_property_names_are_invalid_and_the_error_says_where()
+    public async Task Repeated_property_names_cannot_be_compared_and_the_error_says_where()
     {
         using var temp = new TempDirectory();
+        const string Json = """{"items":[{"id":1,"id":2}]}""";
 
-        var result = await CliHarness.RunWithInputAsync("""{"items":[{"id":1,"id":2}]}""", "json", "diff", temp.Write("other.json", "{}"), "-");
+        var validate = await CliHarness.RunWithInputAsync(Json, "json", "validate");
+        var result = await CliHarness.RunWithInputAsync(Json, "json", "diff", temp.Write("other.json", "{}"), "-");
+
+        // json validate accepts the document, so json diff must not call it invalid JSON.
+        validate.ExitCode.ShouldBe(0);
+        result.ExitCode.ShouldBe(1);
+        result.Stdout.ShouldBeEmpty();
+        result.Stderr.ShouldBe(
+            "error: -: The object at $.items[0] has the property name \"id\" more than once, so it cannot be compared.\n");
+    }
+
+    [Fact]
+    public async Task An_unpaired_surrogate_escape_cannot_be_compared_and_the_error_names_the_file()
+    {
+        using var temp = new TempDirectory();
+        var left = temp.Write("left.json", """{"names":["ok","\ud800"]}""");
+
+        var result = await CliHarness.RunAsync("json", "diff", left, temp.Write("right.json", "{}"));
 
         result.ExitCode.ShouldBe(1);
         result.Stdout.ShouldBeEmpty();
         result.Stderr.ShouldBe(
-            "error: -: invalid JSON: The object at $.items[0] has the property name \"id\" more than once, so it cannot be compared.\n");
+            $"error: {left}: The string at $.names[1] has an unpaired surrogate escape such as \\ud800; it is not valid Unicode text.\n");
+    }
+
+    [Fact]
+    public async Task Type_changes_and_arrays_of_different_lengths_are_reported_in_path_order()
+    {
+        using var temp = new TempDirectory();
+
+        var result = await CliHarness.RunWithInputAsync(
+            """{"a":[1,2,3],"b":{"c":1},"d":"1","e":[]}""",
+            "json", "diff", "-", temp.Write("other.json", """{"e":[{"f":null}],"d":1,"b":[1],"a":[1]}"""));
+
+        result.ExitCode.ShouldBe(1);
+        result.Stderr.ShouldBeEmpty();
+        result.Stdout.ShouldBe("""
+            - $.a[1] 2
+            - $.a[2] 3
+            ~ $.b {"c":1} -> [1]
+            ~ $.d "1" -> 1
+            + $.e[0] {"f":null}
+
+            """.ReplaceLineEndings("\n"));
     }
 
     [Fact]

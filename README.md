@@ -174,8 +174,10 @@ error: broken.json: invalid JSON at line 1, position 16: The JSON array contains
   normalized paths (`\'`, `\\`, `\n`, `\u001b`). Array items are `[0]`, `[1]` and so on. Lines are sorted by path:
   members by name in ordinal (UTF-16 code unit) order, items by index.
 - **Inputs:** either one can be `-` for standard input, but not both (exit code 2). Invalid JSON exits with 1 and the
-  error names the input, as above; so does an object that has the same property name twice, because the comparison
-  would be ambiguous.
+  error names the input, as above. So does valid JSON that cannot be compared: an object that has the same property
+  name twice (the comparison would be ambiguous) or a string with an unpaired surrogate escape such as `\ud800`; the
+  error says where, as in `error: data.json: The object at $.items[0] has the property name "id" more than once, so it
+  cannot be compared.`
 - **`--json`** prints an array of `{op, path, left, right}` objects, where `op` is `added`, `removed` or `changed`.
   `left` is left out for an added value and `right` for a removed one, so a `null` value is never confused with a
   missing one. Equal documents print `[]`.
@@ -525,7 +527,7 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 - JSON input must be UTF-8 and one document; comments and trailing commas are rejected. Large documents are held in
   memory (`json diff` holds both).
 - `json diff` compares arrays by index; it does not detect items that were moved or inserted. It rejects objects that
-  repeat a property name.
+  repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
   links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
 - `base64 encode` writes one line and has no option to wrap it.

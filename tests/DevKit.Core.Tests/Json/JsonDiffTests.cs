@@ -32,9 +32,12 @@ public sealed class JsonDiffTests
         return ToText(output);
     }
 
+    /// <summary>Reads JSON that is valid (json validate accepts it) but cannot be compared, and returns the error.</summary>
     private static async Task<string> ReadErrorAsync(string json)
     {
-        var exception = await Should.ThrowAsync<JsonException>(() => JsonDiff.ReadDocumentAsync(FromText(json), Ct));
+        (await JsonTools.ValidateAsync(FromText(json), Ct)).IsValid.ShouldBeTrue();
+
+        var exception = await Should.ThrowAsync<InvalidDataException>(() => JsonDiff.ReadDocumentAsync(FromText(json), Ct));
         return exception.Message;
     }
 
@@ -156,6 +159,49 @@ public sealed class JsonDiffTests
     public async Task A_change_of_type_replaces_the_whole_value_without_descending(string left, string right, string expected)
     {
         (await DiffAsync(left, right)).ShouldBe([expected]);
+    }
+
+    [Theory]
+    [InlineData("{}", """{"a":1}""", "+ $.a 1")]
+    [InlineData("""{"a":1}""", "{}", "- $.a 1")]
+    [InlineData("[]", "[null]", "+ $[0] null")]
+    [InlineData("[{}]", "[]", "- $[0] {}")]
+    [InlineData("""{"a":[]}""", """{"a":[[]]}""", "+ $.a[0] []")]
+    [InlineData("""{"a":{}}""", """{"a":{"b":{}}}""", "+ $.a.b {}")]
+    public async Task Empty_containers_gain_or_lose_members_and_items(string left, string right, string expected)
+    {
+        (await DiffAsync(left, right)).ShouldBe([expected]);
+    }
+
+    [Fact]
+    public async Task Nested_arrays_of_different_lengths_are_compared_at_every_level()
+    {
+        var lines = await DiffAsync(
+            """{"m":[[1,2,3],[4],[],[[5]]]}""",
+            """{"m":[[1],[4,5,6],[7],[[5,8]],[9]]}""");
+
+        lines.ShouldBe([
+            "- $.m[0][1] 2",
+            "- $.m[0][2] 3",
+            "+ $.m[1][1] 5",
+            "+ $.m[1][2] 6",
+            "+ $.m[2][0] 7",
+            "+ $.m[3][0][1] 8",
+            "+ $.m[4] [9]",
+        ]);
+    }
+
+    [Fact]
+    public async Task A_difference_at_the_deepest_level_the_reader_allows_gets_its_full_path()
+    {
+        // JsonDocument reads at most 64 levels; the comparison walks them without recursion.
+        const int Depth = 64;
+        var left = new string('[', Depth) + "1" + new string(']', Depth);
+        var right = new string('[', Depth) + "2" + new string(']', Depth);
+
+        var lines = await DiffAsync(left, right);
+
+        lines.ShouldBe([$"~ ${string.Concat(Enumerable.Repeat("[0]", Depth))} 1 -> 2"]);
     }
 
     [Fact]

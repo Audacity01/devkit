@@ -128,7 +128,11 @@ internal static class JsonCommands
         return command;
     }
 
-    /// <summary>Reads one side of a diff; invalid JSON is reported with the path it came from.</summary>
+    /// <summary>
+    /// Reads one side of a diff. Invalid JSON, and valid JSON that cannot be compared (a repeated property name or an
+    /// unpaired surrogate escape), are reported with the path they came from. Only invalid JSON is called invalid, so
+    /// the message never contradicts <c>json validate</c>.
+    /// </summary>
     private static async Task<JsonDocument> ReadForDiffAsync(string path, CliConsole console, CancellationToken cancellationToken)
     {
         await using var stream = CliIO.OpenInput(path, console);
@@ -139,6 +143,10 @@ internal static class JsonCommands
         catch (JsonException ex)
         {
             throw new InvalidDataException($"{path}: {JsonValidationResult.FromException(ex).Describe()}", ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException($"{path}: {ex.Message}", ex);
         }
     }
 

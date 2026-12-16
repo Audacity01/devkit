@@ -59,7 +59,11 @@ public static class JsonDiff
     /// <see cref="JsonTools.FormatAsync"/>. Two more rules make the comparison well defined: an object may not have
     /// the same property name twice, and strings may not contain an unpaired surrogate escape such as <c>\ud800</c>.
     /// </summary>
-    /// <exception cref="JsonException">The input is not valid JSON, not UTF-8, or breaks one of those two rules.</exception>
+    /// <exception cref="JsonException">The input is not valid JSON or not UTF-8.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The input is valid JSON (<see cref="JsonTools.ValidateAsync"/> accepts it) but breaks one of those two rules, so
+    /// it cannot be compared; the message says where.
+    /// </exception>
     public static async Task<JsonDocument> ReadDocumentAsync(Stream input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -402,13 +406,13 @@ public static class JsonDiff
                 {
                     if (!TryGetName(property, out var name))
                     {
-                        throw new JsonException(
+                        throw new InvalidDataException(
                             $"A property name in the object at {Format(path)} has an unpaired surrogate escape such as \\ud800; it is not valid Unicode text.");
                     }
 
                     if (!names.Add(name))
                     {
-                        throw new JsonException(
+                        throw new InvalidDataException(
                             $"The object at {Format(path)} has the property name {Quote(name)} more than once, so it cannot be compared.");
                     }
 
@@ -433,7 +437,7 @@ public static class JsonDiff
             case JsonValueKind.String:
                 if (JsonMarshal.GetRawUtf8Value(element).IndexOf("\\u"u8) >= 0 && !TryGetString(element))
                 {
-                    throw new JsonException(
+                    throw new InvalidDataException(
                         $"The string at {Format(path)} has an unpaired surrogate escape such as \\ud800; it is not valid Unicode text.");
                 }
 
