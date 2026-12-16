@@ -3,14 +3,15 @@ using DevKit.Core.Hashing;
 
 namespace DevKit.Cli.Commands;
 
-/// <summary><c>devkit hash compute | verify | compare</c>.</summary>
+/// <summary><c>devkit hash compute | verify | compare | hmac</c>.</summary>
 internal static class HashCommands
 {
-    public static Command Create(CliConsole console) => new("hash", "Compute, verify and compare file checksums")
+    public static Command Create(CliConsole console) => new("hash", "Compute, verify and compare file checksums, and compute or verify HMACs")
     {
         Compute(console),
         Verify(console),
         Compare(console),
+        HmacCommand.Create(console),
     };
 
     private static Option<string?> Algorithm(string defaultHint)
