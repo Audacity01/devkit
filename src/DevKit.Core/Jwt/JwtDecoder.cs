@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Unicode;
 using DevKit.Core.Codecs;
 using DevKit.Core.Json;
+using DevKit.Core.Time;
 
 namespace DevKit.Core.Jwt;
 
@@ -77,20 +78,6 @@ public static class JwtDecoder
 
         return new DecodedJwt(header, payload, parts[2], times, warnings);
     }
-
-    /// <summary>Formats a positive duration in whole units, such as <c>1 second</c>, <c>90 minutes</c> or <c>8 years</c>.</summary>
-    /// <remarks>
-    /// Each unit is used until there are two of the next one, so the value is never truncated by more than a third.
-    /// A year is 365 days.
-    /// </remarks>
-    internal static string FormatDuration(TimeSpan duration) => duration switch
-    {
-        { TotalSeconds: < 120 } => Quantity((long)duration.TotalSeconds, "second"),
-        { TotalMinutes: < 120 } => Quantity((long)duration.TotalMinutes, "minute"),
-        { TotalHours: < 48 } => Quantity((long)duration.TotalHours, "hour"),
-        { TotalDays: < 730 } => Quantity((long)duration.TotalDays, "day"),
-        _ => Quantity((long)(duration.TotalDays / 365), "year"),
-    };
 
     private static string Normalize(string token)
     {
@@ -197,7 +184,7 @@ public static class JwtDecoder
     {
         var isPast = fromNow <= TimeSpan.Zero;
         var duration = fromNow.Duration();
-        var amount = duration < TimeSpan.FromSeconds(1) ? null : FormatDuration(duration);
+        var amount = duration < TimeSpan.FromSeconds(1) ? null : RelativeTime.FormatDuration(duration);
         var ago = amount is null ? "just now" : $"{amount} ago";
         var later = amount is null ? "in less than a second" : $"in {amount}";
 
@@ -208,8 +195,6 @@ public static class JwtDecoder
             _ => isPast ? $"issued {ago}" : $"issued in the future ({later})",
         };
     }
-
-    private static string Quantity(long count, string unit) => count == 1 ? $"1 {unit}" : $"{count} {unit}s";
 }
 
 /// <summary>A decoded JWT. Its signature has not been verified, so none of its claims can be trusted.</summary>
