@@ -41,27 +41,22 @@ internal static class TimeCommand
         };
         CliAction.Set(command, console, async (parse, ct) =>
         {
+            // Without a value the tool shows the current time, so standard input is read only for an explicit '-'.
             var text = parse.GetValue(value);
+            if (text == CliIO.StdioPath)
+            {
+                text = await CliIO.ReadValueAsync(text, console, ct);
+            }
+
             var unitOfNumbers = parse.GetValue(unit) switch
             {
                 "s" => UnixTimeUnit.Seconds,
                 "ms" => UnixTimeUnit.Milliseconds,
                 _ => (UnixTimeUnit?)null,
             };
-            if (unitOfNumbers is not null && text is null)
-            {
-                throw new UsageException("--unit applies only when the value is a Unix timestamp.");
-            }
-
-            // Without a value the tool shows the current time, so standard input is read only for an explicit '-'.
-            if (CliIO.IsStdio(text) && text is not null)
-            {
-                text = await CliIO.ReadValueAsync(text, console, ct);
-            }
-
             var target = parse.GetValue(zone) ?? NamedTimeZone.Of(console.TimeProvider.LocalTimeZone);
             var conversion = TimeConverter.Convert(text, target, console.TimeProvider, unitOfNumbers);
-            if (unitOfNumbers is not null && conversion.InputKind == TimeInputKind.Iso8601)
+            if (unitOfNumbers is not null && conversion.InputKind is TimeInputKind.Now or TimeInputKind.Iso8601)
             {
                 throw new UsageException("--unit applies only when the value is a Unix timestamp.");
             }
