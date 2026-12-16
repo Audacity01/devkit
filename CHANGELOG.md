@@ -5,6 +5,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 ### Added
 
 - `json query <path> [input]` prints the values a JSONPath selects, one compact JSON value per line, from a file or
@@ -114,6 +116,7 @@ The six console apps that made up this repository are replaced by one tool, `dev
 
 - The standalone `tools/JsonFormatter`, `tools/CsvConverter`, `tools/Base64Tool` and `tools/TextReplacer` projects.
 
-[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Audacity01/devkit/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Audacity01/devkit/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Audacity01/devkit/releases/tag/v1.0.0

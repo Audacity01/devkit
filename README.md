@@ -10,7 +10,7 @@ One .NET command-line tool, `devkit`, for everyday developer chores: format, val
 CSV and JSON, Base64, file checksums and HMACs, URL encoding and parsing, JWT decoding, UUID generation, Unix time and
 time zone conversion, and a find-and-replace that previews before it writes.
 
-> **Status:** v1.1.0, maintained. The tool is on nuget.org as
+> **Status:** v1.2.0, maintained. The tool is on nuget.org as
 > [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit): `dotnet tool install -g Audacity01.DevKit`.
 > CI builds the package on every push, and the release workflow publishes each tagged version to nuget.org through
 > NuGet trusted publishing (no stored API key).
