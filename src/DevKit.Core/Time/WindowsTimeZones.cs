@@ -79,7 +79,8 @@ internal static class WindowsTimeZones
     // common/bcp47/timezone.xml gives the aliases of each IANA ID and, where CLDR still uses a former name such as
     // Asia/Calcutta, the current IANA name. One line per Windows zone: "Windows ID|default IANA IDs|other IANA IDs",
     // IDs separated by spaces. The default IANA zone comes first, under its current name; every IANA ID appears once.
-    // To update: regenerate these lines from a newer CLDR release with the same rules.
+    // To update: regenerate these lines from a newer CLDR release with the same rules. The data is used under the
+    // Unicode License v3; see THIRD-PARTY-NOTICES.md.
     private const string Data = """
         Dateline Standard Time|Etc/GMT+12|
         UTC-11|Etc/GMT+11|Pacific/Pago_Pago Pacific/Samoa US/Samoa Pacific/Niue Pacific/Midway

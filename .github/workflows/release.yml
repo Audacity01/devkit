@@ -80,7 +80,7 @@ jobs:
           set -euo pipefail
           name="devkit-${GITHUB_REF_NAME}-${RID}"
           mkdir -p "staging/${name}" dist
-          cp LICENSE README.md "staging/${name}/"
+          cp LICENSE README.md THIRD-PARTY-NOTICES.md "staging/${name}/"
           if [[ "$RID" == win-* ]]; then
             cp publish/devkit.exe "staging/${name}/"
             (cd staging && 7z a -tzip "../dist/${name}.zip" "${name}" > /dev/null)
