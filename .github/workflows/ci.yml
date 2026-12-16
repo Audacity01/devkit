@@ -122,4 +122,6 @@ jobs:
           printf '{"a":1,"b":[1,2],"c":"x"}' > left.json
           echo '{"c":"y","b":[1,2,3],"a":1.0}' | ./publish/devkit json diff left.json - > diff.txt && exit 1 || test $? -eq 1
           printf '+ $.b[2] 3\n~ $.c "x" -> "y"\n' | cmp - diff.txt
+          ./publish/devkit time 1797224400 --tz 'India Standard Time' --json \
+            | grep -qF '"time": "2026-12-14T10:30:00+05:30"'
           ls -l publish/devkit

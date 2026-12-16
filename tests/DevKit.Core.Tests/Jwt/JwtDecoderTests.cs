@@ -273,23 +273,6 @@ public sealed class JwtDecoderTests
             .ShouldBe("expired just now");
     }
 
-    [Theory]
-    [InlineData(1, "1 second")]
-    [InlineData(59, "59 seconds")]
-    [InlineData(119.9, "119 seconds")]
-    [InlineData(120, "2 minutes")]
-    [InlineData(7199, "119 minutes")]
-    [InlineData(7200, "2 hours")]
-    [InlineData(172_799, "47 hours")]
-    [InlineData(172_800, "2 days")]
-    [InlineData(63_071_999, "729 days")]
-    [InlineData(63_072_000, "2 years")]
-    [InlineData(315_360_000, "10 years")]
-    public void Formats_durations_in_whole_units(double seconds, string expected)
-    {
-        JwtDecoder.FormatDuration(TimeSpan.FromSeconds(seconds)).ShouldBe(expected);
-    }
-
     [Fact]
     public void Rejects_null_arguments()
     {

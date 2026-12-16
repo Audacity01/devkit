@@ -7,8 +7,8 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
 One .NET command-line tool, `devkit`, for everyday developer chores: format, validate, query and compare JSON, convert
-CSV and JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, and a find-and-replace
-that previews before it writes.
+CSV and JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, Unix time and time zone
+conversion, and a find-and-replace that previews before it writes.
 
 > **Status:** v1.1.0, maintained. The tool is on nuget.org as
 > [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit): `dotnet tool install -g Audacity01.DevKit`.
@@ -34,6 +34,8 @@ that previews before it writes.
 - **`devkit jwt`**: decode a JSON Web Token's header and payload and show its `iat`, `nbf` and `exp` times in UTC and
   relative to now. It does **not** verify the signature.
 - **`devkit uuid`**: generate random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time.
+- **`devkit time`**: show a Unix timestamp (seconds or milliseconds) or an ISO 8601 time, or the current time, in UTC,
+  in any time zone (IANA or Windows ID, on every OS), as Unix seconds and milliseconds, and relative to now.
 - **`devkit replace`**: find and replace in stdin, a file or a directory tree. It is a dry run unless `--apply` is
   given, skips `.git`/`bin`/`obj`/`node_modules` and binary files (and, with `--gitignore`, whatever `.gitignore`
   excludes), and keeps each file's encoding, BOM and line endings.
@@ -438,6 +440,93 @@ instead of a random page. The UUIDs of one run come out in ascending order, even
 UUIDs are identifiers, not secrets: do not use them as access tokens, and note that a version 7 UUID shows when it
 was made.
 
+### Times
+
+```console
+$ devkit time
+UTC:      2026-12-16T16:03:04.8558521Z
+Zone:     2026-12-16T21:33:04.8558521+05:30 (Asia/Kolkata)
+Unix s:   1797436984
+Unix ms:  1797436984855
+Relative: now
+$ devkit time 1797224400 --tz America/New_York
+UTC:      2026-12-14T05:00:00Z
+Zone:     2026-12-14T00:00:00-05:00 (America/New_York)
+Unix s:   1797224400
+Unix ms:  1797224400000
+Relative: 2 days ago
+$ devkit time 1797224400123 --tz "India Standard Time"
+UTC:      2026-12-14T05:00:00.123Z
+Zone:     2026-12-14T10:30:00.123+05:30 (India Standard Time)
+Unix s:   1797224400
+Unix ms:  1797224400123
+Relative: 2 days ago
+$ devkit time 2026-12-14T05:00 --tz Asia/Kolkata
+UTC:      2026-12-14T05:00:00Z
+Zone:     2026-12-14T10:30:00+05:30 (Asia/Kolkata)
+Unix s:   1797224400
+Unix ms:  1797224400000
+Relative: 2 days ago
+$ devkit time 2026-11-01T01:30-04:00 --tz America/New_York --json
+{
+  "input": "iso8601",
+  "utc": "2026-11-01T05:30:00Z",
+  "zone": {
+    "id": "America/New_York",
+    "time": "2026-11-01T01:30:00-04:00",
+    "utcOffset": "-04:00",
+    "isDaylightSavingTime": true
+  },
+  "unixSeconds": 1793511000,
+  "unixMilliseconds": 1793511000000,
+  "relative": "45 days ago"
+}
+$ devkit time 2026-11-01T01:30-05:00 --tz America/New_York
+UTC:      2026-11-01T06:30:00Z
+Zone:     2026-11-01T01:30:00-05:00 (America/New_York)
+Unix s:   1793514600
+Unix ms:  1793514600000
+Relative: 45 days ago
+$ echo 1797224400 | devkit time - --unit ms --tz UTC
+UTC:      1970-01-21T19:13:44.4Z
+Zone:     1970-01-21T19:13:44.4+00:00 (UTC)
+Unix s:   1797224
+Unix ms:  1797224400
+Relative: 56 years ago
+$ devkit time 2026-12-14 --tz Europe/Atlantis
+error: 'Europe/Atlantis' is not a time zone this system knows: use an IANA ID such as Europe/London, a Windows ID such as 'GMT Standard Time', or UTC.
+Run 'devkit time --help' for usage.
+```
+
+With no value, `time` shows the current time; otherwise it reads one value from the argument, or from standard input
+when the value is `-`. The relative lines above depend on when you run it, and the first example on the clock and the
+computer's time zone.
+
+- **Unix timestamps:** a number, optionally with a sign or a fraction (`-86400`, `1797224400.5`), is a Unix
+  timestamp. Below 100,000,000,000 it is read as seconds and from there up as milliseconds: as seconds that number is
+  in the year 5138, and as milliseconds it is 3 March 1973, so only milliseconds before then need `--unit ms`.
+  `--unit s` or `--unit ms` sets the unit, and is a usage error for any other kind of value. Microsecond and nanosecond
+  timestamps are rejected rather than misread.
+- **ISO 8601 and RFC 3339:** anything else must be a date (`2026-12-14`, midnight) or a date and time in the extended
+  format: `2026-12-14T05:00Z`, `2026-12-14 10:30:00.5+05:30`. The seconds and fraction are optional, a space or
+  lowercase `t` may replace the `T`, and the offset may be `Z`, `±hh:mm`, `±hhmm` or `±hh`. **A time without an
+  offset is read as UTC**, not as local time, so the result does not depend on the computer it runs on; add the offset
+  to give a local time, which also picks the right one of the two `01:30`s when clocks go back (above).
+- **Output:** the time in UTC and in the zone in ISO 8601 form, with fractions of a second only when there are any
+  (digits beyond the seventh, 100 ns, are dropped); the zone line says when daylight saving time is in effect. The Unix
+  values are whole numbers rounded down, and the relative time is `now` within a second, then whole seconds, minutes,
+  hours, days or 365-day years. `--json` prints the same as one object, whose `input` says how the value was read:
+  `now`, `unixSeconds`, `unixMilliseconds` or `iso8601`.
+- **Time zones:** `--tz` takes an IANA ID such as `Asia/Kolkata`, a Windows ID such as `India Standard Time`, or
+  `UTC`, ignoring case; without it, the computer's own time zone is used (on Linux and macOS, `TZ` when it is set).
+  devkit is built without ICU (invariant globalization), so .NET on its own finds only IANA IDs on Linux and macOS and
+  only Windows IDs on Windows. devkit carries the Unicode CLDR table that maps one to the other (142 Windows zones and
+  594 IANA IDs, including former names such as `Asia/Calcutta`), so both kinds work everywhere. The zone rules come
+  from the operating system: the tz database on Linux and macOS, the registry on Windows.
+
+An unknown zone, a `--unit` other than `s` or `ms`, or `--unit` without a Unix timestamp exits with 2; a value that is
+not a valid time, or is outside the years 0001 to 9999, exits with 1.
+
 ### Find and replace
 
 ```console
@@ -508,8 +597,8 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data, a failed check (`json validate`, `hash verify`, `hash compare`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
-| 2 | Usage error: unknown command, bad option value, empty search text, invalid regular expression or JSONPath |
+| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, `hash verify`, `hash compare`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
+| 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |
 
@@ -519,11 +608,11 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 flowchart LR
     shell(["shell or script"]) -- "arguments, stdin" --> parse
     subgraph cli ["DevKit.Cli (the devkit executable)"]
-        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, uuid, replace"]
+        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, uuid, time, replace"]
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
+        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -562,11 +651,17 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   support, such as filters and slices, is rejected with the column of the problem rather than quietly matching
   nothing. Exit code 1 for no match follows `grep`, so scripts can tell "absent" from "present" without parsing the
   output.
+- **Time zones without ICU.** The tool runs with invariant globalization, which keeps behaviour independent of the
+  machine's culture and lets the Linux binaries run without libicu installed. Without ICU, though, .NET cannot
+  translate between Windows and IANA time zone IDs, so `TimeZoneInfo` finds only Windows IDs on Windows and only
+  IANA IDs elsewhere. Turning ICU on for one command would have changed those properties for the whole tool, so
+  `time` carries CLDR's Windows zone mapping instead (about 14 KB of text in `WindowsTimeZones`) and asks the
+  operating system for the zone under the ID it knows. The offsets still come from the operating system's own rules.
 
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 1,300 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 1,550 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -575,7 +670,7 @@ dotnet format DevKit.slnx --verify-no-changes                                   
   FIPS 180 test vectors, git's wildmatch test suite, the RFC 9535 JSONPath examples, Unicode, BOMs and UTF-16/32 files.
 - CLI tests run `devkit` in-process with in-memory standard streams and only write inside temporary directories. Every
   `--help` page is compared with an approved snapshot in `tests/DevKit.Cli.Tests/Snapshots`.
-- Line coverage on Linux when this was written: 99.7% for `DevKit.Core` and 96.3% for the CLI. About half of the
+- Line coverage on Linux when this was written: 99.8% for `DevKit.Core` and 97.2% for the CLI. About half of the
   uncovered CLI lines bind the real console, which in-process tests cannot reach.
 
 On every push and pull request, [CI](.github/workflows/ci.yml) runs on Linux, Windows and macOS and enforces:
@@ -587,7 +682,8 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 ## Configuration
 
-`devkit` reads no configuration files or environment variables and needs no secrets.
+`devkit` reads no configuration files and needs no secrets. The only environment it reads is the operating system's
+time zone, for `devkit time` without `--tz` (on Linux and macOS, `TZ` when it is set).
 
 | Name | Where | Purpose |
 |---|---|---|
@@ -610,6 +706,13 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
   enforces `exp`/`nbf`; it is for reading a token, not for deciding whether to trust it.
 - `uuid` creates versions 4 and 7 only; the name-based versions 3 and 5 and the older time-based versions 1 and 6
   are not offered.
+- `time` reads Unix seconds and milliseconds (not microseconds or nanoseconds) and ISO 8601 in the extended format
+  only: no basic format such as `20261214T050000Z`, week or ordinal dates, or leap seconds (`:60`), and only the years
+  0001 to 9999. A fixed offset such as `+05:30` is not accepted as a `--tz` zone. Zone rules, including what counts as
+  daylight saving time, are the operating system's, so they are as current as its updates, and Windows keeps less
+  history than the tz database: past times can get a different offset there (New York in January 1974 or India in the
+  1940s, for example). IANA zones that CLDR does not map to a Windows zone, such as `Antarctica/Troll`, work only on
+  Linux and macOS, and on Linux only with the tz database's capitals.
 - Native binaries are not code-signed.
 
 ## License and credits
@@ -618,6 +721,9 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 Built on [System.CommandLine](https://github.com/dotnet/command-line-api) and
 [Microsoft.Extensions.FileSystemGlobbing](https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing).
+The Windows and IANA time zone ID mapping that `devkit time` uses is derived from the
+[Unicode CLDR](https://cldr.unicode.org/) under the Unicode License v3; see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which the package and the release archives include.
 Tested with [xUnit](https://xunit.net/), [Shouldly](https://github.com/shouldly/shouldly),
 [coverlet](https://github.com/coverlet-coverage/coverlet) and
 [ReportGenerator](https://github.com/danielpalme/ReportGenerator).

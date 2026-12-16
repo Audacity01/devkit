@@ -1,5 +1,5 @@
 Description:
-  Everyday developer utilities: JSON, CSV, Base64, checksums, URLs, JWTs, UUIDs and find-and-replace.
+  Everyday developer utilities: JSON, CSV, Base64, checksums, URLs, JWTs, UUIDs, times and find-and-replace.
 
 Usage:
   devkit [command] [options]
@@ -16,5 +16,7 @@ Commands:
   url                                  Percent-encode, decode, parse and build URLs
   jwt                                  Decode JSON Web Tokens (signatures are NOT verified)
   uuid                                 Generate random (version 4) or time-ordered (version 7) UUIDs, one per line
+  time <value>                         Convert a Unix timestamp or ISO 8601 time to UTC, a time zone and relative time
+                                       (the current time by default)
   replace <find> <replacement> <path>  Find and replace text in standard input, a file or a directory tree (a dry run
                                        unless --apply is given)

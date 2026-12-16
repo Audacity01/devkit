@@ -1,0 +1,18 @@
+Description:
+  Convert a Unix timestamp or ISO 8601 time to UTC, a time zone and relative time (the current time by default)
+
+Usage:
+  devkit time [<value>] [options]
+
+Arguments:
+  <value>  Unix seconds or milliseconds (told apart by size; see --unit), or an ISO 8601 date and time such as
+           2026-12-14T05:00:00Z or 2026-12-14T10:30+05:30 (read as UTC without an offset); omit for the current time,
+           or use - to read standard input
+
+Options:
+  --tz <zone>     Time zone to show the time in: an IANA ID such as Asia/Kolkata, a Windows ID such as 'India Standard
+                  Time', or UTC (default: this computer's time zone)
+  --unit <ms|s>   Read a number as Unix seconds (s) or milliseconds (ms) instead of telling them apart by size (below
+                  100,000,000,000 is seconds)
+  --json          Print the result as one JSON object
+  -?, -h, --help  Show help and usage information
