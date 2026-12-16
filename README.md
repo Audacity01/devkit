@@ -561,10 +561,11 @@ time zone, for `devkit time` without `--tz` (on Linux and macOS, `TZ` when it is
   are not offered.
 - `time` reads Unix seconds and milliseconds (not microseconds or nanoseconds) and ISO 8601 in the extended format
   only: no basic format such as `20261214T050000Z`, week or ordinal dates, or leap seconds (`:60`), and only the years
-  0001 to 9999. A fixed offset such as `+05:30` is not accepted as a `--tz` zone. Zone rules are the operating
-  system's, so they are as current as its updates, and Windows keeps less history than the tz database: past times
-  can get a different offset there (New York in January 1974 or India in the 1940s, for example). IANA zones that CLDR
-  does not map to a Windows zone, such as `Antarctica/Troll`, work only on Linux and macOS.
+  0001 to 9999. A fixed offset such as `+05:30` is not accepted as a `--tz` zone. Zone rules, including what counts as
+  daylight saving time, are the operating system's, so they are as current as its updates, and Windows keeps less
+  history than the tz database: past times can get a different offset there (New York in January 1974 or India in the
+  1940s, for example). IANA zones that CLDR does not map to a Windows zone, such as `Antarctica/Troll`, work only on
+  Linux and macOS, and on Linux only with the tz database's capitals.
 - Native binaries are not code-signed.
 
 ## License and credits

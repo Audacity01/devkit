@@ -132,6 +132,20 @@ public sealed class TimeZoneLookupTests
     }
 
     [Fact]
+    public void Asks_a_case_sensitive_system_for_a_known_iana_id_as_cldr_spells_it()
+    {
+        // As on Linux, where the tz database is a directory of files: America/Detroit exists, america/detroit does not.
+        var linux = FakeSystem(StringComparison.Ordinal, "America/Detroit", "America/New_York", "Antarctica/Troll");
+
+        Find("america/detroit", linux).ShouldBe(("America/Detroit", "America/Detroit"));
+        Find("AMERICA/NEW_YORK", linux).ShouldBe(("America/New_York", "America/New_York"));
+        Find("Antarctica/Troll", linux).ShouldBe(("Antarctica/Troll", "Antarctica/Troll"));
+
+        // The table does not list Antarctica/Troll, so only the tz database's own spelling finds it.
+        Find("antarctica/troll", linux).ShouldBeNull();
+    }
+
+    [Fact]
     public void Shows_the_system_zone_id_for_zones_the_table_does_not_list()
     {
         Find("Test/Custom", FakeSystem("Test/Custom")).ShouldBe(("Test/Custom", "Test/Custom"));
@@ -182,9 +196,12 @@ public sealed class TimeZoneLookupTests
         missing.ShouldBeEmpty();
     }
 
-    /// <summary>A system lookup that knows only the given IDs (ignoring case, as real systems do).</summary>
-    private static Func<string, TimeZoneInfo?> FakeSystem(params string[] ids) => id =>
-        ids.FirstOrDefault(known => known.Equals(id, StringComparison.OrdinalIgnoreCase)) is { } match
+    /// <summary>A system lookup that knows only the given IDs, ignoring case as Windows and macOS do.</summary>
+    private static Func<string, TimeZoneInfo?> FakeSystem(params string[] ids) => FakeSystem(StringComparison.OrdinalIgnoreCase, ids);
+
+    /// <summary>A system lookup that knows only the given IDs, compared as <paramref name="comparison"/> says.</summary>
+    private static Func<string, TimeZoneInfo?> FakeSystem(StringComparison comparison, params string[] ids) => id =>
+        ids.FirstOrDefault(known => known.Equals(id, comparison)) is { } match
             ? TimeZoneInfo.CreateCustomTimeZone(match, TimeSpan.Zero, match, match)
             : null;
 

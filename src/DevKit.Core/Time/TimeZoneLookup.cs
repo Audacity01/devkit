@@ -53,7 +53,8 @@ public static class TimeZoneLookup
         var isWindows = WindowsTimeZones.TryGetByWindowsId(trimmed, out var windowsEntry);
         var shownId = isIana ? ianaSpelling! : isWindows ? windowsEntry!.WindowsId : null;
 
-        if (findSystemZone(trimmed) is { } system)
+        // The tz database's file names are case-sensitive on Linux, so a known IANA ID is asked for as CLDR spells it.
+        if (findSystemZone(isIana ? ianaSpelling! : trimmed) is { } system)
         {
             zone = new NamedTimeZone(shownId ?? system.Id, system);
             return true;

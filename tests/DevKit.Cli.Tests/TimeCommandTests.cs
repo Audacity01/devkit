@@ -78,6 +78,7 @@ public sealed class TimeCommandTests
     [Theory]
     [InlineData("Asia/Kolkata", "2026-12-14T10:30:00+05:30 (Asia/Kolkata)")]
     [InlineData("asia/kolkata", "2026-12-14T10:30:00+05:30 (Asia/Kolkata)")]
+    [InlineData("america/detroit", "2026-12-14T00:00:00-05:00 (America/Detroit)")]
     [InlineData("Asia/Calcutta", "2026-12-14T10:30:00+05:30 (Asia/Calcutta)")]
     [InlineData("India Standard Time", "2026-12-14T10:30:00+05:30 (India Standard Time)")]
     [InlineData("Eastern Standard Time", "2026-12-14T00:00:00-05:00 (Eastern Standard Time)")]
