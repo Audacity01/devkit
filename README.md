@@ -156,7 +156,7 @@ put it in single quotes, since `$` and `[` are special there; in cmd.exe, use do
 |---|---|---|
 | `$` | The whole document; every path starts with it | `$` |
 | `.name` | The member `name` of an object. The name has letters, digits, `_` and non-ASCII characters, and does not start with a digit | `$.customer.name` |
-| `['name']` or `["name"]` | The member with any name, written with JSON escapes such as `\'`, `\"`, `\\`, `\n` or `\u00e9` | `$['content-type']` |
+| `['name']` or `["name"]` | The member with any name, written with JSON escapes such as `\\`, `\n` or `\u00e9`. A quote needs a backslash only inside the same kind of quote: `['it\'s']`, `["it's"]` | `$['content-type']` |
 | `[n]` | Element `n` of an array, counting from 0; a negative index counts from the end, so `[-1]` is the last | `$.orders[-1]` |
 | `.*` or `[*]` | Every member value of an object or element of an array | `$.orders[*].id` |
 | `..` | The selector after it (`..name`, `..*`, `..[0]`, `..['name']`) applied at any depth | `$..sku` |

@@ -166,7 +166,6 @@ public sealed class JsonPathTests
     [InlineData("$[\"it's\"]", "1")]
     [InlineData("$[\"say \\\"hi\\\"\"]", "2")]
     [InlineData("$['say \"hi\"']", "2")]
-    [InlineData("$['say \\\"hi\\\"']", "2")]
     [InlineData("$['a\\\\b']", "3")]
     [InlineData("$['a/b']", "4")]
     [InlineData("$['a\\/b']", "4")]
@@ -321,6 +320,11 @@ public sealed class JsonPathTests
     [InlineData("$[0,1]", 4, "selector lists such as [0,1] are not supported; use one selector per pair of brackets")]
     [InlineData("$['a','b']", 6, "selector lists such as [0,1] are not supported; use one selector per pair of brackets")]
     [InlineData("$[a]", 3, "expected a name in quotes, an index or * after '[', found 'a'; names go in quotes, as in ['name']")]
+    [InlineData("$[😀]", 3, "expected a name in quotes, an index or * after '[', found '😀'; names go in quotes, as in ['name']")]
+    [InlineData("$[\u00A0]", 3, "expected a name in quotes, an index or * after '[', found U+00A0; names go in quotes, as in ['name']")]
+    [InlineData("$[0 😀]", 5, "expected ']', found '😀'")]
+    [InlineData("$[0]😀", 5, "expected . or [ to start the next step, found '😀'")]
+    [InlineData("$[0]\u200B", 5, "expected . or [ to start the next step, found U+200B")]
     [InlineData("$[0", 4, "expected ']' to close the '[' at column 2")]
     [InlineData("$.a[0 ", 7, "expected ']' to close the '[' at column 4")]
     [InlineData("$['a' 'b']", 7, "expected ']', found a quote (')")]
@@ -337,8 +341,11 @@ public sealed class JsonPathTests
     [InlineData("$[\"a", 5, "expected a closing \" for the name that starts at column 3")]
     [InlineData("$['a\"]", 7, "expected a closing ' for the name that starts at column 3")]
     [InlineData("$['a\\", 6, "expected a closing ' for the name that starts at column 3")]
-    [InlineData("$['\\x']", 4, "invalid escape \\x; use \\', \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX")]
-    [InlineData("$['\\U00e9']", 4, "invalid escape \\U; use \\', \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX")]
+    [InlineData("$['\\x']", 4, "invalid escape \\x; use \\', \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX")]
+    [InlineData("$[\"\\x\"]", 4, "invalid escape \\x; use \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX")]
+    [InlineData("$['\\U00e9']", 4, "invalid escape \\U; use \\', \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX")]
+    [InlineData("$['say \\\"hi\\\"']", 8, "\\\" is not an escape between single quotes; write \" without the backslash")]
+    [InlineData("$[\"it\\'s\"]", 6, "\\' is not an escape between double quotes; write ' without the backslash")]
     [InlineData("$['\\u12']", 4, "\\u must be followed by four hex digits")]
     [InlineData("$['\\u12G4']", 4, "\\u must be followed by four hex digits")]
     [InlineData("$['\\u+123']", 4, "\\u must be followed by four hex digits")]
@@ -375,6 +382,20 @@ public sealed class JsonPathTests
             ex.Column.ShouldBe(columns[i]);
             ex.Reason.ShouldBe("the path is not valid Unicode text: it has an unpaired surrogate");
         }
+    }
+
+    [Fact]
+    public void An_unpaired_surrogate_where_no_name_can_start_is_reported_by_its_code_point()
+    {
+        const char High = (char)0xD800;
+
+        var afterIndex = Should.Throw<JsonPathException>(() => JsonPath.Parse("$[0]" + High));
+        var inBrackets = Should.Throw<JsonPathException>(() => JsonPath.Parse("$[" + High + "]"));
+
+        afterIndex.Column.ShouldBe(5);
+        afterIndex.Reason.ShouldBe("expected . or [ to start the next step, found U+D800");
+        inBrackets.Column.ShouldBe(3);
+        inBrackets.Reason.ShouldBe("expected a name in quotes, an index or * after '[', found U+D800; names go in quotes, as in ['name']");
     }
 
     [Fact]

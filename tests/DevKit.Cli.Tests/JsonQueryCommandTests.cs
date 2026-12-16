@@ -142,7 +142,8 @@ public sealed class JsonQueryCommandTests
     [InlineData("$.content-type", "invalid path '$.content-type' at column 10: expected . or [ to start the next step, found '-'; names with other characters go in brackets and quotes, as in ['content-type'].")]
     [InlineData(".orders", "invalid path '.orders' at column 1: a path starts with $, the root, as in $.orders.")]
     [InlineData("$[?@.id]", "invalid path '$[?@.id]' at column 3: filter expressions ([?...]) are not supported.")]
-    [InlineData("$['a\\q']", "invalid path '$['a\\q']' at column 5: invalid escape \\q; use \\', \\\", \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX.")]
+    [InlineData("$['a\\q']", "invalid path '$['a\\q']' at column 5: invalid escape \\q; use \\', \\\\, \\/, \\b, \\f, \\n, \\r, \\t or \\uXXXX.")]
+    [InlineData("$['it\\\"s']", "invalid path '$['it\\\"s']' at column 6: \\\" is not an escape between single quotes; write \" without the backslash.")]
     [InlineData("", "invalid path '' at column 1: the path is empty; a path starts with $, the root, as in $.name.")]
     public async Task An_invalid_path_is_a_usage_error_that_names_the_column(string path, string error)
     {

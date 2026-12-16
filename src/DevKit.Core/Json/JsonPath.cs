@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -183,7 +184,7 @@ public sealed class JsonPath
     private sealed class Parser(string text)
     {
         private const string BracketNameHint = "names with other characters go in brackets and quotes, as in ['content-type']";
-        private const string Escapes = @"\', \"", \\, \/, \b, \f, \n, \r, \t or \uXXXX";
+        private const string OtherEscapes = @"\\, \/, \b, \f, \n, \r, \t or \uXXXX";
 
         private int _position;
 
@@ -225,8 +226,8 @@ public sealed class JsonPath
                     // After ".content" in "$.content-type", the likely mistake is a name that needs brackets.
                     var afterDotName = segments.Count > 0 && segments[^1].Kind == SelectorKind.Name && text[_position - 1] != ']';
                     throw Error(_position, afterDotName && !char.IsWhiteSpace(c)
-                        ? $"expected . or [ to start the next step, found {Describe(c)}; {BracketNameHint}"
-                        : $"expected . or [ to start the next step, found {Describe(c)}");
+                        ? $"expected . or [ to start the next step, found {DescribeAt(_position)}; {BracketNameHint}"
+                        : $"expected . or [ to start the next step, found {DescribeAt(_position)}");
                 }
             }
 
@@ -252,7 +253,7 @@ public sealed class JsonPath
                 return new Segment(SelectorKind.Name, descendant: false, name: ReadShorthandName());
             }
 
-            var found = $"expected a member name or * after '.', found {Describe(c)}";
+            var found = $"expected a member name or * after '.', found {DescribeAt(_position)}";
             throw Error(_position, c switch
             {
                 _ when char.IsAsciiDigit(c) => $"{found}; an array index goes in brackets, as in [0]",
@@ -287,7 +288,7 @@ public sealed class JsonPath
                 return new Segment(SelectorKind.Name, descendant: true, name: ReadShorthandName());
             }
 
-            var found = $"expected a member name, * or [ after '..', found {Describe(c)}";
+            var found = $"expected a member name, * or [ after '..', found {DescribeAt(_position)}";
             throw Error(_position, c switch
             {
                 _ when char.IsAsciiDigit(c) => $"{found}; an array index goes in brackets, as in ..[0]",
@@ -339,7 +340,7 @@ public sealed class JsonPath
                     ']' => "empty brackets; expected a name in quotes, an index or *",
                     '?' => "filter expressions ([?...]) are not supported",
                     ':' => "array slices ([start:end]) are not supported",
-                    _ => $"expected a name in quotes, an index or * after '[', found {Describe(c)}; names go in quotes, as in ['name']",
+                    _ => $"expected a name in quotes, an index or * after '[', found {DescribeAt(_position)}; names go in quotes, as in ['name']",
                 });
             }
 
@@ -360,7 +361,7 @@ public sealed class JsonPath
             {
                 ',' => "selector lists such as [0,1] are not supported; use one selector per pair of brackets",
                 ':' => "array slices ([start:end]) are not supported",
-                _ => $"expected ']', found {Describe(c)}",
+                _ => $"expected ']', found {DescribeAt(_position)}",
             });
         }
 
@@ -431,7 +432,7 @@ public sealed class JsonPath
                 }
                 else if (c < ' ')
                 {
-                    throw Error(_position, $"{Describe(c)} must be escaped in a quoted name, as \\u{(int)c:X4}");
+                    throw Error(_position, $"{DescribeAt(_position)} must be escaped in a quoted name, as \\u{(int)c:X4}");
                 }
                 else
                 {
@@ -453,9 +454,16 @@ public sealed class JsonPath
             var c = text[_position++];
             switch (c)
             {
-                case '\'' or '"' or '\\' or '/':
+                case '\\' or '/':
+                case '\'' when quote == '\'':
+                case '"' when quote == '"':
                     name.Append(c);
                     break;
+                case '\'' or '"':
+                    // RFC 9535 lets each kind of quote escape only itself, so a path that works here works elsewhere.
+                    throw Error(
+                        backslash,
+                        $"\\{c} is not an escape between {(quote == '\'' ? "single" : "double")} quotes; write {c} without the backslash");
                 case 'b':
                     name.Append('\b');
                     break;
@@ -475,7 +483,7 @@ public sealed class JsonPath
                     ReadUnicodeEscape(name, backslash);
                     break;
                 default:
-                    throw Error(backslash, $"invalid escape \\{c}; use {Escapes}");
+                    throw Error(backslash, $"invalid escape \\{c}; use \\{quote}, {OtherEscapes}");
             }
         }
 
@@ -557,14 +565,27 @@ public sealed class JsonPath
         /// </summary>
         private static bool IsNameFirst(char c) => char.IsAsciiLetter(c) || c == '_' || c >= '\u0080';
 
-        private static string Describe(char c) => c switch
+        /// <summary>
+        /// Names the character at <paramref name="index"/> for an error message. A surrogate pair is one character, and
+        /// one that would not show in the message (a control, space or format character) is given as its code point.
+        /// </summary>
+        private string DescribeAt(int index)
         {
-            ' ' => "a space",
-            '\'' => "a quote (')",
-            '"' => "a quote (\")",
-            _ when char.IsControl(c) || char.IsSurrogate(c) => $"U+{(int)c:X4}",
-            _ => $"'{c}'",
-        };
+            if (Rune.DecodeFromUtf16(text.AsSpan(index), out var rune, out _) != OperationStatus.Done)
+            {
+                return $"U+{(int)text[index]:X4}";
+            }
+
+            return rune.Value switch
+            {
+                ' ' => "a space",
+                '\'' => "a quote (')",
+                '"' => "a quote (\")",
+                _ when Rune.IsControl(rune) || Rune.IsWhiteSpace(rune) || Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format
+                    => $"U+{rune.Value:X4}",
+                _ => $"'{rune}'",
+            };
+        }
 
         /// <summary>Gets the 1-based column of <paramref name="index"/>, counting a surrogate pair as one character.</summary>
         private int Column(int index)
