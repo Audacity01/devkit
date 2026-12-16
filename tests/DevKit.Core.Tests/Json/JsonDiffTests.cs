@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using DevKit.Core.Json;
@@ -251,6 +252,73 @@ public sealed class JsonDiffTests
         var path = JsonDiff.IndexPath(JsonDiff.MemberPath(JsonDiff.MemberPath("$", "a b"), "items"), 12);
 
         path.ShouldBe("$['a b'].items[12]");
+    }
+
+    [Theory]
+    [InlineData("name")]
+    [InlineData("_id")]
+    [InlineData("1a")]
+    [InlineData("café")]
+    [InlineData("名前")]
+    [InlineData("😀")]
+    [InlineData("first name")]
+    [InlineData("a.b")]
+    [InlineData("$")]
+    [InlineData("")]
+    [InlineData("it's")]
+    [InlineData("back\\slash")]
+    [InlineData("\"quoted\"")]
+    [InlineData("['x']")]
+    [InlineData("\b\f\n\r\t")]
+    [InlineData("\u0000\u0001\u001f")]
+    [InlineData("\u007f")]
+    [InlineData("\u2028\u200b")]
+    public void Member_paths_are_json_query_paths_that_select_that_member(string name)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("decoy", 0);
+            writer.WriteNumber(name, 1);
+            writer.WriteEndObject();
+        }
+
+        using var document = JsonDocument.Parse(buffer.WrittenMemory);
+        var query = JsonPath.Parse(JsonDiff.MemberPath(JsonDiff.RootPath, name));
+
+        query.Select(document.RootElement, Ct).Select(value => value.GetInt32()).ShouldBe([1]);
+    }
+
+    [Fact]
+    public async Task Every_difference_path_is_a_json_query_path_that_selects_the_values_that_differ()
+    {
+        using var left = await JsonDiff.ReadDocumentAsync(
+            FromText("""{"café":{"名前":"A","tags":[1,2,3]},"a b":[{"x-y":1}],"it's":{"\n":true},"gone":null}"""), Ct);
+        using var right = await JsonDiff.ReadDocumentAsync(
+            FromText("""{"café":{"名前":"B","tags":[1,2]},"a b":[{"x-y":2},{}],"it's":{"\n":false},"new":[]}"""), Ct);
+
+        var differences = JsonDiff.Compare(left.RootElement, right.RootElement, Ct).ToList();
+
+        differences.Select(difference => difference.Path).ShouldBe([
+            "$['a b'][0]['x-y']",
+            "$['a b'][1]",
+            "$['café'].tags[2]",
+            "$['café']['名前']",
+            "$.gone",
+            "$['it\\'s']['\\n']",
+            "$.new",
+        ]);
+        foreach (var difference in differences)
+        {
+            var query = JsonPath.Parse(difference.Path);
+            Select(query, left.RootElement).ShouldBe(RawText(difference.Left));
+            Select(query, right.RootElement).ShouldBe(RawText(difference.Right));
+        }
+
+        static string[] Select(JsonPath query, JsonElement root) => [.. query.Select(root, Ct).Select(value => value.GetRawText())];
+
+        static string[] RawText(JsonElement value) => value.ValueKind == JsonValueKind.Undefined ? [] : [value.GetRawText()];
     }
 
     [Theory]
