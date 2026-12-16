@@ -20,8 +20,8 @@
     <ToolCommandName>devkit</ToolCommandName>
     <PackageId>Audacity01.DevKit</PackageId>
     <Title>DevKit</Title>
-    <Description>One command-line tool for everyday developer chores: format and validate JSON, convert CSV and JSON (RFC 4180), Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation (v4 and v7), and a safe find-and-replace across files that is a dry run by default.</Description>
-    <PackageTags>cli;dotnet-tool;json;csv;base64;checksum;sha256;url;jwt;uuid;guid;find-replace;native-aot</PackageTags>
+    <Description>One command-line tool for everyday developer chores: format, validate and compare JSON, convert CSV and JSON (RFC 4180), Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation (v4 and v7), and a safe find-and-replace across files that is a dry run by default.</Description>
+    <PackageTags>cli;dotnet-tool;json;json-diff;csv;base64;checksum;sha256;url;jwt;uuid;guid;find-replace;native-aot</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Audacity01/devkit</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
