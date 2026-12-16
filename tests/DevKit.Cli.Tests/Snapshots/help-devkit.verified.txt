@@ -9,7 +9,7 @@ Options:
   --version       Show version information
 
 Commands:
-  json                                 Format, minify and validate JSON
+  json                                 Format, minify, validate, query and compare JSON
   csv                                  Convert between CSV (RFC 4180) and JSON, and summarise CSV files
   base64                               Encode and decode Base64 or base64url, streaming any size of input
   hash                                 Compute, verify and compare file checksums

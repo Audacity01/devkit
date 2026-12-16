@@ -8,7 +8,7 @@ dotnet tool install --global Audacity01.DevKit
 
 | Command | What it does |
 |---|---|
-| `devkit json format\|minify\|validate` | Pretty-print, minify or validate JSON; non-ASCII text is kept readable |
+| `devkit json format\|minify\|validate\|query\|diff` | Pretty-print, minify or validate JSON, select values with a JSONPath such as `$.items[*].id`, or compare two documents ignoring formatting and key order; non-ASCII text is kept readable |
 | `devkit csv to-json\|from-json\|stats` | Convert between RFC 4180 CSV and JSON; per-column statistics |
 | `devkit base64 encode\|decode` | Streaming Base64 for files of any size, or base64url with `--url` |
 | `devkit hash compute\|verify\|compare` | SHA-256 (and others) checksums in `sha256sum` format |
@@ -19,7 +19,8 @@ dotnet tool install --global Audacity01.DevKit
 | `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply`; `--gitignore` skips ignored files |
 
 Every command reads standard input when the input is omitted or `-`, writes standard output unless `-o` is given,
-and exits with 0 (ok), 1 (invalid data or failed check), 2 (usage error) or 3 (I/O error).
+and exits with 0 (ok), 1 (invalid data, a failed check, no match or documents that differ), 2 (usage error) or 3 (I/O
+error).
 
 Documentation, examples and source: <https://github.com/Audacity01/devkit>. MIT licensed; the time zone ID mapping
 is derived from the Unicode CLDR under the Unicode License v3 (see `THIRD-PARTY-NOTICES.md` in the package).
