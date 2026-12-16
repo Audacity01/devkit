@@ -16,6 +16,7 @@ namespace DevKit.Cli;
 [JsonSerializable(typeof(UrlParts))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(JwtDecodeOutput))]
+[JsonSerializable(typeof(TimeOutput))]
 internal sealed partial class CliJsonContext : JsonSerializerContext;
 
 /// <summary>Writes the <c>--json</c> outputs: camelCase, indented, readable (relaxed) escaping, <c>\n</c> newlines.</summary>
