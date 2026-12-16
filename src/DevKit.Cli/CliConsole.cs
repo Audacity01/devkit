@@ -3,9 +3,9 @@ using System.Text;
 namespace DevKit.Cli;
 
 /// <summary>
-/// The standard streams a command reads and writes, and the clock it reads. Commands never touch
-/// <see cref="Console"/> or the system clock directly, so tests can run the whole CLI in-process with in-memory
-/// streams and a fixed time.
+/// The standard streams a command reads and writes, the clock it reads and its view of the environment. Commands
+/// never touch <see cref="Console"/>, the system clock or environment variables directly, so tests can run the whole
+/// CLI in-process with in-memory streams, a fixed time and a made-up environment.
 /// </summary>
 internal sealed class CliConsole
 {
@@ -29,6 +29,12 @@ internal sealed class CliConsole
 
     /// <summary>Gets the clock for commands that read the time (<c>jwt decode</c> and <c>uuid --version 7</c>).</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// Gets a function that returns an environment variable's value, or <see langword="null"/> when it is not set.
+    /// Only <c>hash hmac --key-env</c> reads one, the variable the user names.
+    /// </summary>
+    public Func<string, string?> GetEnvironmentVariable { get; init; } = Environment.GetEnvironmentVariable;
 
     /// <summary>Creates a console bound to the process's real standard streams.</summary>
     public static CliConsole FromProcess()
