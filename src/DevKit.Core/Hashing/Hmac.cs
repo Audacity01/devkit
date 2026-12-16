@@ -146,7 +146,9 @@ public static class Hmac
             if (Checksum.TryParseAlgorithm(label, out var named)
                 && !(TryFromChecksum(named, out var labelled) && labelled == algorithm))
             {
-                problem = $"the signature's '{label}=' prefix does not match {DisplayName(algorithm)}";
+                // The canonical name, not the label as written: a webhook signature is untrusted input, and a label
+                // such as "-\n-sha1" still parses, so echoing it would put control characters in a log.
+                problem = $"the signature's '{named.ToString().ToLowerInvariant()}=' prefix does not match {DisplayName(algorithm)}";
                 return false;
             }
         }

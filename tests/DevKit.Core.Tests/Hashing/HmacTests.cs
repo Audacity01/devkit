@@ -304,6 +304,8 @@ public sealed class HmacTests
     [InlineData("t=1492774577,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd", "the signature is not hex or Base64")]
     [InlineData("sha512=" + Case2Sha256, "the signature's 'sha512=' prefix does not match HMAC-SHA256")]
     [InlineData("sha1=aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d", "the signature's 'sha1=' prefix does not match HMAC-SHA256")]
+    [InlineData("SHA-512=" + Case2Sha256, "the signature's 'sha512=' prefix does not match HMAC-SHA256")]
+    [InlineData("-\r\n-\t-sha1\n-=" + Case2Sha256, "the signature's 'sha1=' prefix does not match HMAC-SHA256")]
     [InlineData("aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d", "the signature is 20 bytes long, but an HMAC-SHA256 is 32 bytes")]
     [InlineData("SmVmZQ==", "the signature is 4 bytes long, but an HMAC-SHA256 is 32 bytes")]
     [InlineData(
