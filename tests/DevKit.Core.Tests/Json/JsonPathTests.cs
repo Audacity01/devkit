@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using DevKit.Core.Json;
+using static DevKit.Core.Tests.TestStreams;
 
 namespace DevKit.Core.Tests.Json;
 
@@ -208,7 +209,7 @@ public sealed class JsonPathTests
         var root = document.RootElement;
         document.Dispose();
 
-        var matches = JsonPath.Parse("$..*").Select(root);
+        var matches = JsonPath.Parse("$..*").Select(root, Ct);
 
         Should.Throw<ObjectDisposedException>(() => matches.ToList());
     }
@@ -218,11 +219,58 @@ public sealed class JsonPathTests
     {
         using var document = JsonDocument.Parse("[1, [2, [3]]]");
 
-        var matches = JsonPath.Parse("$..*").Select(document.RootElement);
+        var matches = JsonPath.Parse("$..*").Select(document.RootElement, Ct);
 
         matches.First().GetRawText().ShouldBe("1");
         matches.Count().ShouldBe(5);
         matches.Count().ShouldBe(5);
+    }
+
+    [Fact]
+    public void A_path_with_many_steps_does_not_overflow_the_stack()
+    {
+        // One nested iterator per step overflowed the call stack, and so crashed the process, after a few thousand
+        // steps, whether or not anything matched.
+        using var shallow = JsonDocument.Parse("""{"a": [1]}""");
+        var nothing = JsonPath.Parse("$" + string.Concat(Enumerable.Repeat("..a", 100_000))).Select(shallow.RootElement, Ct);
+
+        nothing.ShouldBeEmpty();
+
+        // A match at the end of a long path. JsonDocument is slow to parse very deep nesting, hence 10,000 levels.
+        const int Depth = 10_000;
+        using var deep = JsonDocument.Parse(
+            new string('[', Depth) + "1" + new string(']', Depth), new JsonDocumentOptions { MaxDepth = Depth + 1 });
+        var deepest = JsonPath.Parse("$" + string.Concat(Enumerable.Repeat("[0]", Depth))).Select(deep.RootElement, Ct);
+
+        deepest.Select(value => value.GetRawText()).ShouldBe(["1"]);
+    }
+
+    [Fact]
+    public void A_cancelled_token_stops_the_search_even_before_a_match()
+    {
+        using var document = JsonDocument.Parse("[[1, 2], [3, [4]]]");
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        foreach (var path in new[] { "$..missing", "$" })
+        {
+            var matches = JsonPath.Parse(path).Select(document.RootElement, cancelled.Token);
+
+            Should.Throw<OperationCanceledException>(() => matches.ToList());
+        }
+    }
+
+    [Fact]
+    public void Cancelling_between_matches_stops_the_search()
+    {
+        using var document = JsonDocument.Parse("[1, [2, [3]]]");
+        using var cancellation = new CancellationTokenSource();
+        using var matches = JsonPath.Parse("$..*").Select(document.RootElement, cancellation.Token).GetEnumerator();
+
+        matches.MoveNext().ShouldBeTrue();
+        cancellation.Cancel();
+
+        Should.Throw<OperationCanceledException>(() => matches.MoveNext());
     }
 
     [Fact]
@@ -341,7 +389,7 @@ public sealed class JsonPathTests
     private static string[] Select(string json, string path)
     {
         using var document = JsonDocument.Parse(json);
-        return [.. JsonPath.Parse(path).Select(document.RootElement).Select(Compact)];
+        return [.. JsonPath.Parse(path).Select(document.RootElement, Ct).Select(Compact)];
     }
 
     private static string Compact(JsonElement value)

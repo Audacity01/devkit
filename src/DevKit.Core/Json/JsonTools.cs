@@ -107,9 +107,8 @@ public static class JsonTools
         var count = 0;
         using (var writer = new Utf8JsonWriter(buffer, CreateWriterOptions(indented: false)))
         {
-            foreach (var match in path.Select(document.RootElement))
+            foreach (var match in path.Select(document.RootElement, cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 WriteMatch(match, writer, buffer, options.Raw);
                 buffer.Write(s_newLine);
                 count++;

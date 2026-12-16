@@ -46,16 +46,49 @@ public sealed class JsonPath
     /// search.
     /// </summary>
     /// <param name="root">The root value of a document that stays undisposed while the result is enumerated.</param>
+    /// <param name="cancellationToken">Checked at every value the search visits, including those that do not match.</param>
     /// <returns>The selected values, in document order.</returns>
-    public IEnumerable<JsonElement> Select(JsonElement root)
+    /// <exception cref="OperationCanceledException">The search was cancelled while the result was enumerated.</exception>
+    public IEnumerable<JsonElement> Select(JsonElement root, CancellationToken cancellationToken = default)
     {
-        IEnumerable<JsonElement> values = [root];
-        foreach (var segment in _segments)
+        if (_segments.Length == 0)
         {
-            values = segment.Apply(values);
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return root;
+            yield break;
         }
 
-        return values;
+        // A depth-first walk with one enumerator per segment: the top one yields what segment k selects from the
+        // current value of segment k - 1. An explicit stack, rather than one nested iterator per segment, keeps the
+        // call stack flat however long the path is; nested iterators overflow it on a path with a few thousand steps.
+        var pending = new Stack<IEnumerator<JsonElement>>();
+        pending.Push(_segments[0].Select(root, cancellationToken).GetEnumerator());
+        try
+        {
+            while (pending.TryPeek(out var values))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!values.MoveNext())
+                {
+                    pending.Pop().Dispose();
+                }
+                else if (pending.Count == _segments.Length)
+                {
+                    yield return values.Current;
+                }
+                else
+                {
+                    pending.Push(_segments[pending.Count].Select(values.Current, cancellationToken).GetEnumerator());
+                }
+            }
+        }
+        finally
+        {
+            while (pending.TryPop(out var values))
+            {
+                values.Dispose();
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -69,7 +102,7 @@ public sealed class JsonPath
     };
 
     /// <summary>Yields <paramref name="value"/> and then every value nested in it, depth first, in document order.</summary>
-    private static IEnumerable<JsonElement> SelfAndDescendants(JsonElement value)
+    private static IEnumerable<JsonElement> SelfAndDescendants(JsonElement value, CancellationToken cancellationToken)
     {
         yield return value;
 
@@ -80,6 +113,7 @@ public sealed class JsonPath
         {
             while (pending.TryPeek(out var children))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!children.MoveNext())
                 {
                     pending.Pop().Dispose();
@@ -111,18 +145,18 @@ public sealed class JsonPath
     }
 
     /// <summary>
-    /// One step of a query: a selector applied to each current value or, for a descendant segment (<c>..</c>), to each
+    /// One step of a query: a selector applied to the current value or, for a descendant segment (<c>..</c>), to the
     /// current value and every value nested in it.
     /// </summary>
     private sealed class Segment(SelectorKind kind, bool descendant, string name = "", long index = 0)
     {
         public SelectorKind Kind => kind;
 
-        public IEnumerable<JsonElement> Apply(IEnumerable<JsonElement> values) => descendant
-            ? values.SelectMany(SelfAndDescendants).SelectMany(Select)
-            : values.SelectMany(Select);
+        public IEnumerable<JsonElement> Select(JsonElement value, CancellationToken cancellationToken) => descendant
+            ? SelfAndDescendants(value, cancellationToken).SelectMany(ApplySelector)
+            : ApplySelector(value);
 
-        private IEnumerable<JsonElement> Select(JsonElement value) => kind switch
+        private IEnumerable<JsonElement> ApplySelector(JsonElement value) => kind switch
         {
             SelectorKind.Name => SelectMember(value),
             SelectorKind.Index => SelectElement(value),
