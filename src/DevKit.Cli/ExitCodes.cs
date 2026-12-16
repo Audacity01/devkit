@@ -6,7 +6,7 @@ internal static class ExitCodes
     /// <summary>The command succeeded.</summary>
     public const int Success = 0;
 
-    /// <summary>Invalid input data, a failed check (hash mismatch, invalid JSON) or a regex timeout.</summary>
+    /// <summary>Invalid input data, a failed check (hash mismatch, invalid JSON, JSON documents that differ), no match (json query) or a regex timeout.</summary>
     public const int Failure = 1;
 
     /// <summary>Invalid arguments or options.</summary>

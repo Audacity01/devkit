@@ -59,10 +59,12 @@ internal static class CliHarness
     }
 }
 
-/// <summary>A clock that always returns the same time.</summary>
-internal sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+/// <summary>A clock that always returns the same time, with a fixed local time zone: UTC unless one is given.</summary>
+internal sealed class FixedTimeProvider(DateTimeOffset utcNow, TimeZoneInfo? localTimeZone = null) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => utcNow;
+
+    public override TimeZoneInfo LocalTimeZone => localTimeZone ?? TimeZoneInfo.Utc;
 }
 
 /// <summary>A unique directory under the system temp path, deleted on dispose. CLI tests only write in here.</summary>

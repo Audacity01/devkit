@@ -7,6 +7,20 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `json query <path> [input]` prints the values a JSONPath selects, one compact JSON value per line, from a file or
+  standard input. The path is a subset of RFC 9535: the root `$`, `.name` and `['name']` (or `["name"]`, with JSON
+  escapes), array indexes such as `[0]` and `[-1]` (from the end), the wildcard `.*` or `[*]`, and `..` before any of
+  them for a search at any depth. `-r/--raw` prints strings without quotes or escapes, `--first` stops at the first
+  match, and `-o` writes to a file. When nothing matches, the command says so on standard error and exits with 1, as
+  `grep` does; an invalid path is a usage error (exit code 2) that names the column of the problem, and filters,
+  slices and selector lists are reported as not supported.
+- `json diff <left> <right>` compares two JSON documents by structure and value. Formatting and the order of object
+  members are ignored, array items are compared by index, strings ordinally, and numbers by exact decimal value (`1`
+  equals `1.0`, but `9007199254740993` does not equal `9007199254740992`). It prints one `+ path value`,
+  `- path value` or `~ path old -> new` line per difference, sorted by path, with paths such as `$.items[0].name` and
+  `$['café']` that `json query` accepts; `--json` prints an array of `{op, path, left, right}` objects instead. Either
+  input can be `-` for standard input. Like `diff`, it exits with 0 when the documents are equal and 1 when they
+  differ. Invalid JSON, and an object that repeats a property name, also exit with 1, and the error names the input.
 - `hash hmac` computes an HMAC-SHA256 (or, with `-a`, HMAC-SHA384 or HMAC-SHA512) of a file or standard input,
   streaming, and prints it as lowercase hex or, with `--base64`, as Base64. The key is never an argument:
   `--key-env <variable>` reads it from an environment variable and `--key-file <file>` from a file's raw bytes (`-`
@@ -15,6 +29,17 @@ project uses [Semantic Versioning](https://semver.org/).
   GitHub's `sha256=`, in constant time and exits with 0 on a match and 1 otherwise, without printing the computed
   HMAC. A missing, empty or malformed key is a usage error (exit code 2) and a key file that cannot be read is exit
   code 3; no message includes the key.
+- `devkit time [value]` shows a time in UTC, in a time zone, as Unix seconds and milliseconds, and relative to now
+  ("3 hours ago", "in 2 days"); with no value it shows the current time, and `-` reads the value from standard input.
+  A number is Unix seconds below 100,000,000,000 and milliseconds from there up, unless `--unit s` or `--unit ms`
+  says which; anything else must be an ISO 8601 / RFC 3339 date or date and time, and one without an offset is read
+  as UTC. `--tz` takes an IANA ID (`Asia/Kolkata`) or a Windows ID (`India Standard Time`) on Windows, Linux and
+  macOS alike, through the Unicode CLDR mapping that the tool now carries, since it runs without ICU; the default is
+  the computer's time zone. The zone line marks daylight saving time, and `--json` prints one object. An invalid or
+  out-of-range value exits with 1; an unknown zone, a bad `--unit`, or `--unit` without a Unix timestamp exits
+  with 2.
+- `THIRD-PARTY-NOTICES.md`, with the Unicode License v3 that covers the CLDR data, in the repository, the NuGet package
+  and the release archives.
 
 ## [1.1.0] - 2026-12-14
 

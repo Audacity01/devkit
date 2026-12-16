@@ -6,9 +6,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
-One .NET command-line tool, `devkit`, for everyday developer chores: format and validate JSON, convert CSV and
-JSON, Base64, file checksums and HMACs, URL encoding and parsing, JWT decoding, UUID generation, and a
-find-and-replace that previews before it writes.
+One .NET command-line tool, `devkit`, for everyday developer chores: format, validate, query and compare JSON, convert
+CSV and JSON, Base64, file checksums and HMACs, URL encoding and parsing, JWT decoding, UUID generation, Unix time and
+time zone conversion, and a find-and-replace that previews before it writes.
 
 > **Status:** v1.1.0, maintained. The tool is on nuget.org as
 > [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit): `dotnet tool install -g Audacity01.DevKit`.
@@ -21,7 +21,9 @@ find-and-replace that previews before it writes.
 
 ## What it does
 
-- **`devkit json`**: pretty-print, minify or validate JSON. Non-ASCII text stays readable (`é`, not `\u00e9`).
+- **`devkit json`**: pretty-print, minify or validate JSON, pick values out of it with a JSONPath such as
+  `$.orders[*].id`, or compare two documents by structure, ignoring formatting and key order. Non-ASCII text stays
+  readable (`é`, not `\u00e9`).
 - **`devkit csv`**: convert RFC 4180 CSV to JSON and back (quoted commas, escaped quotes, multi-line fields), and
   print per-column statistics.
 - **`devkit base64`**: encode and decode files of any size in a streaming way, as standard Base64 or as base64url
@@ -33,6 +35,8 @@ find-and-replace that previews before it writes.
 - **`devkit jwt`**: decode a JSON Web Token's header and payload and show its `iat`, `nbf` and `exp` times in UTC and
   relative to now. It does **not** verify the signature.
 - **`devkit uuid`**: generate random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time.
+- **`devkit time`**: show a Unix timestamp (seconds or milliseconds) or an ISO 8601 time, or the current time, in UTC,
+  in any time zone (IANA or Windows ID, on every OS), as Unix seconds and milliseconds, and relative to now.
 - **`devkit replace`**: find and replace in stdin, a file or a directory tree. It is a dry run unless `--apply` is
   given, skips `.git`/`bin`/`obj`/`node_modules` and binary files (and, with `--gitignore`, whatever `.gitignore`
   excludes), and keeps each file's encoding, BOM and line endings.
@@ -112,6 +116,142 @@ broken.json: invalid JSON at line 1, position 16: The JSON array contains a trai
 
 `format` takes `--indent <spaces>` (0 to 16, default 2). `validate` accepts several files and exits with 1 if any is
 invalid.
+
+#### Querying JSON
+
+`json query <path> [input]` prints the values a JSONPath selects, each as compact JSON on its own line:
+
+```console
+$ cat orders.json
+{
+  "customer": { "name": "Zoë", "email": "zoe@example.com" },
+  "orders": [
+    { "id": 1041, "total": 18.50, "items": [{ "sku": "BK-1", "title": "Café Stories" }] },
+    { "id": 1042, "total": 7, "items": [{ "sku": "MG-2", "title": "Mug" }, { "sku": "PN-3", "title": "Pen" }] }
+  ],
+  "content-type": "application/json"
+}
+$ devkit json query '$.orders[*].id' orders.json
+1041
+1042
+$ devkit json query '$.orders[-1].items[0]' orders.json
+{"sku":"MG-2","title":"Mug"}
+$ devkit json query '$..title' orders.json --raw
+Café Stories
+Mug
+Pen
+$ cat orders.json | devkit json query '$["content-type"]' -r
+application/json
+$ devkit json query '$.orders[*].total' orders.json --first
+18.50
+$ devkit json query '$.customer.phone' orders.json
+no match: $.customer.phone selects nothing in orders.json
+$ echo $?
+1
+$ devkit json query '$.content-type' orders.json
+error: invalid path '$.content-type' at column 10: expected . or [ to start the next step, found '-'; names with other characters go in brackets and quotes, as in ['content-type'].
+Run 'devkit json query --help' for usage.
+```
+
+The path is a subset of JSONPath ([RFC 9535](https://www.rfc-editor.org/rfc/rfc9535)). In bash, zsh or PowerShell,
+put it in single quotes, since `$` and `[` are special there; in cmd.exe, use double quotes:
+
+| Syntax | Selects | Example |
+|---|---|---|
+| `$` | The whole document; every path starts with it | `$` |
+| `.name` | The member `name` of an object. The name has letters, digits, `_` and non-ASCII characters, and does not start with a digit | `$.customer.name` |
+| `['name']` or `["name"]` | The member with any name, written with JSON escapes such as `\\`, `\n` or `\u00e9`. A quote needs a backslash only inside the same kind of quote: `['it\'s']`, `["it's"]` | `$['content-type']` |
+| `[n]` | Element `n` of an array, counting from 0; a negative index counts from the end, so `[-1]` is the last | `$.orders[-1]` |
+| `.*` or `[*]` | Every member value of an object or element of an array | `$.orders[*].id` |
+| `..` | The selector after it (`..name`, `..*`, `..[0]`, `..['name']`) applied at any depth | `$..sku` |
+
+- **Output:** one value per line, in document order; with `..`, a value comes before the values inside it. Values are
+  compact JSON with numbers as written (`18.50` stays `18.50`) and readable text, as with `json minify`. `-r/--raw`
+  prints strings without quotes or escapes (a string with line breaks spans several lines); other values stay JSON.
+  `--first` stops at the first match, and `-o` writes to a file.
+- **No match** exits with 1 and says so on standard error, as `grep` does when no line matches, so a script can test
+  for a value with `if devkit json query '$.error' response.json > /dev/null 2>&1; then ...`. A selector that does
+  not apply, such as `.name` on an array or `[5]` on a shorter one, selects nothing rather than failing, and an `-o`
+  file is left as it was.
+- **An invalid path** is a usage error (exit code 2) that names the column of the problem. Filters (`[?...]`), slices
+  (`[1:3]`), selector lists (`[0,1]`) and functions are not supported, and say so. Spaces are allowed inside
+  brackets only.
+- If a member name appears twice in one object, `.name` selects the last value, as JavaScript does; `.*` returns
+  both.
+- Like the other `json` commands, `query` reads the whole document into memory before it searches; the matches are
+  then written as they are found.
+
+#### Comparing JSON
+
+`json diff <left> <right>` compares two documents by structure and value and prints one line per difference:
+`+ path value` for an added value, `- path value` for a removed one and `~ path old -> new` for a change. Like the Unix
+`diff`, it exits with 0 when the documents are equal and 1 when they differ:
+
+```console
+$ cat old.json
+{"name": "devkit", "version": "1.1.0", "tags": ["json", "csv"], "owner": {"login": "ada", "id": 42}, "draft": true}
+$ cat new.json
+{
+  "version": "1.2.0",
+  "name": "devkit",
+  "tags": ["json", "csv", "jwt"],
+  "owner": {"id": 42.0, "login": "grace"},
+  "license": null
+}
+$ devkit json diff old.json new.json
+- $.draft true
++ $.license null
+~ $.owner.login "ada" -> "grace"
++ $.tags[2] "jwt"
+~ $.version "1.1.0" -> "1.2.0"
+$ echo $?
+1
+$ devkit json minify new.json | devkit json diff - new.json && echo same
+same
+$ cat a.json
+{"id": 9007199254740993, "café": {"prix": 1.50}}
+$ cat b.json
+{"café": {"prix": 1.5, "devise": "EUR"}, "id": 9007199254740992}
+$ devkit json diff a.json b.json
++ $['café'].devise "EUR"
+~ $.id 9007199254740993 -> 9007199254740992
+$ devkit json diff a.json b.json --json
+[
+  {
+    "op": "added",
+    "path": "$['café'].devise",
+    "right": "EUR"
+  },
+  {
+    "op": "changed",
+    "path": "$.id",
+    "left": 9007199254740993,
+    "right": 9007199254740992
+  }
+]
+$ devkit json diff old.json broken.json
+error: broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end which is not supported in this mode.
+```
+
+- **What counts as equal:** whitespace and the order of an object's members never matter. Array items are compared by
+  index, so an item inserted at the front shows up as a change to every item after it. Strings are compared
+  ordinally after unescaping: `"\u00e9"` equals `"é"`, but there is no case folding or Unicode normalization.
+  Numbers are compared by their exact decimal value: `1`, `1.0`, `1e0` and `10E-1` are equal, and so are `0` and
+  `-0`, but `9007199254740993` and `9007199254740992` differ even though they round to the same `double`. A value
+  whose type changes, such as `1` to `"1"` or an object to an array, is one `~` line for the whole value.
+- **Paths** start at `$`. A member whose name is an ASCII identifier is written `.name`; any other name goes in
+  brackets, as in `$['first name']` or `$['café']`, with `'`, `\` and control characters escaped as in RFC 9535
+  normalized paths (`\'`, `\\`, `\n`, `\u001b`). Array items are `[0]`, `[1]` and so on. Lines are sorted by path:
+  members by name in ordinal (UTF-16 code unit) order, items by index. Every path is also a `json query` path, so
+  `devkit json query '$.owner.login' new.json` prints the new value, `"grace"`.
+- **Inputs:** either one can be `-` for standard input, but not both (exit code 2). Invalid JSON exits with 1 and the
+  error names the input, as above. So does valid JSON that cannot be compared: an object that has the same property
+  name twice (the comparison would be ambiguous) or a string with an unpaired surrogate escape such as `\ud800`; the
+  error says where, as in `error: data.json: The object at $.items[0] has the property name "id" more than once, so it
+  cannot be compared.`
+- **`--json`** prints an array of `{op, path, left, right}` objects, where `op` is `added`, `removed` or `changed`.
+  `left` is left out for an added value and `right` for a removed one, so a `null` value is never confused with a
+  missing one. Equal documents print `[]`.
 
 ### CSV
 
@@ -341,6 +481,93 @@ instead of a random page. The UUIDs of one run come out in ascending order, even
 UUIDs are identifiers, not secrets: do not use them as access tokens, and note that a version 7 UUID shows when it
 was made.
 
+### Times
+
+```console
+$ devkit time
+UTC:      2026-12-16T16:03:04.8558521Z
+Zone:     2026-12-16T21:33:04.8558521+05:30 (Asia/Kolkata)
+Unix s:   1797436984
+Unix ms:  1797436984855
+Relative: now
+$ devkit time 1797224400 --tz America/New_York
+UTC:      2026-12-14T05:00:00Z
+Zone:     2026-12-14T00:00:00-05:00 (America/New_York)
+Unix s:   1797224400
+Unix ms:  1797224400000
+Relative: 2 days ago
+$ devkit time 1797224400123 --tz "India Standard Time"
+UTC:      2026-12-14T05:00:00.123Z
+Zone:     2026-12-14T10:30:00.123+05:30 (India Standard Time)
+Unix s:   1797224400
+Unix ms:  1797224400123
+Relative: 2 days ago
+$ devkit time 2026-12-14T05:00 --tz Asia/Kolkata
+UTC:      2026-12-14T05:00:00Z
+Zone:     2026-12-14T10:30:00+05:30 (Asia/Kolkata)
+Unix s:   1797224400
+Unix ms:  1797224400000
+Relative: 2 days ago
+$ devkit time 2026-11-01T01:30-04:00 --tz America/New_York --json
+{
+  "input": "iso8601",
+  "utc": "2026-11-01T05:30:00Z",
+  "zone": {
+    "id": "America/New_York",
+    "time": "2026-11-01T01:30:00-04:00",
+    "utcOffset": "-04:00",
+    "isDaylightSavingTime": true
+  },
+  "unixSeconds": 1793511000,
+  "unixMilliseconds": 1793511000000,
+  "relative": "45 days ago"
+}
+$ devkit time 2026-11-01T01:30-05:00 --tz America/New_York
+UTC:      2026-11-01T06:30:00Z
+Zone:     2026-11-01T01:30:00-05:00 (America/New_York)
+Unix s:   1793514600
+Unix ms:  1793514600000
+Relative: 45 days ago
+$ echo 1797224400 | devkit time - --unit ms --tz UTC
+UTC:      1970-01-21T19:13:44.4Z
+Zone:     1970-01-21T19:13:44.4+00:00 (UTC)
+Unix s:   1797224
+Unix ms:  1797224400
+Relative: 56 years ago
+$ devkit time 2026-12-14 --tz Europe/Atlantis
+error: 'Europe/Atlantis' is not a time zone this system knows: use an IANA ID such as Europe/London, a Windows ID such as 'GMT Standard Time', or UTC.
+Run 'devkit time --help' for usage.
+```
+
+With no value, `time` shows the current time; otherwise it reads one value from the argument, or from standard input
+when the value is `-`. The relative lines above depend on when you run it, and the first example on the clock and the
+computer's time zone.
+
+- **Unix timestamps:** a number, optionally with a sign or a fraction (`-86400`, `1797224400.5`), is a Unix
+  timestamp. Below 100,000,000,000 it is read as seconds and from there up as milliseconds: as seconds that number is
+  in the year 5138, and as milliseconds it is 3 March 1973, so only milliseconds before then need `--unit ms`.
+  `--unit s` or `--unit ms` sets the unit, and is a usage error for any other kind of value. Microsecond and nanosecond
+  timestamps are rejected rather than misread.
+- **ISO 8601 and RFC 3339:** anything else must be a date (`2026-12-14`, midnight) or a date and time in the extended
+  format: `2026-12-14T05:00Z`, `2026-12-14 10:30:00.5+05:30`. The seconds and fraction are optional, a space or
+  lowercase `t` may replace the `T`, and the offset may be `Z`, `±hh:mm`, `±hhmm` or `±hh`. **A time without an
+  offset is read as UTC**, not as local time, so the result does not depend on the computer it runs on; add the offset
+  to give a local time, which also picks the right one of the two `01:30`s when clocks go back (above).
+- **Output:** the time in UTC and in the zone in ISO 8601 form, with fractions of a second only when there are any
+  (digits beyond the seventh, 100 ns, are dropped); the zone line says when daylight saving time is in effect. The Unix
+  values are whole numbers rounded down, and the relative time is `now` within a second, then whole seconds, minutes,
+  hours, days or 365-day years. `--json` prints the same as one object, whose `input` says how the value was read:
+  `now`, `unixSeconds`, `unixMilliseconds` or `iso8601`.
+- **Time zones:** `--tz` takes an IANA ID such as `Asia/Kolkata`, a Windows ID such as `India Standard Time`, or
+  `UTC`, ignoring case; without it, the computer's own time zone is used (on Linux and macOS, `TZ` when it is set).
+  devkit is built without ICU (invariant globalization), so .NET on its own finds only IANA IDs on Linux and macOS and
+  only Windows IDs on Windows. devkit carries the Unicode CLDR table that maps one to the other (142 Windows zones and
+  594 IANA IDs, including former names such as `Asia/Calcutta`), so both kinds work everywhere. The zone rules come
+  from the operating system: the tz database on Linux and macOS, the registry on Windows.
+
+An unknown zone, a `--unit` other than `s` or `ms`, or `--unit` without a Unix timestamp exits with 2; a value that is
+not a valid time, or is outside the years 0001 to 9999, exits with 1.
+
 ### Find and replace
 
 ```console
@@ -411,8 +638,8 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data, a failed check (`json validate`, `hash verify`, `hash compare`, `hash hmac --verify`) or a regex timeout |
-| 2 | Usage error: unknown command, bad option value, empty search text, invalid regular expression, missing or malformed `hash hmac` key |
+| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
+| 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath, missing or malformed `hash hmac` key |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |
 
@@ -422,11 +649,11 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 flowchart LR
     shell(["shell or script"]) -- "arguments, stdin" --> parse
     subgraph cli ["DevKit.Cli (the devkit executable)"]
-        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, uuid, replace"]
+        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, uuid, time, replace"]
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
+        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -463,20 +690,33 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   no ordered `!` negation, and it has no `?`, no `[...]` sets and no directory-only patterns. `GitIgnoreMatcher` is a
   port of git's own `wildmatch` plus git's precedence rules, checked against git's wildmatch test cases. It stays in
   `DevKit.Core` without file-system access; the CLI finds and reads the `.gitignore` files as it walks.
+- **JSONPath, not a jq clone.** `json query` follows the standard JSONPath syntax (RFC 9535) for the selectors people
+  reach for most: names, indexes, wildcards and `..`. It is a small hand-written parser and evaluator over
+  `JsonDocument` with no extra dependency, it evaluates lazily so `--first` stops early, and anything it does not
+  support, such as filters and slices, is rejected with the column of the problem rather than quietly matching
+  nothing. Exit code 1 for no match follows `grep`, so scripts can tell "absent" from "present" without parsing the
+  output.
+- **Time zones without ICU.** The tool runs with invariant globalization, which keeps behaviour independent of the
+  machine's culture and lets the Linux binaries run without libicu installed. Without ICU, though, .NET cannot
+  translate between Windows and IANA time zone IDs, so `TimeZoneInfo` finds only Windows IDs on Windows and only
+  IANA IDs elsewhere. Turning ICU on for one command would have changed those properties for the whole tool, so
+  `time` carries CLDR's Windows zone mapping instead (about 14 KB of text in `WindowsTimeZones`) and asks the
+  operating system for the zone under the ID it knows. The offsets still come from the operating system's own rules.
 
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 1,120 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 1,750 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
 
 - xUnit v3 with Shouldly on Microsoft.Testing.Platform; table-driven cases cover RFC 4180 edge cases, RFC 4648,
-  FIPS 180 and RFC 4231 (HMAC) test vectors, git's wildmatch test suite, Unicode, BOMs and UTF-16/32 files.
+  FIPS 180 and RFC 4231 (HMAC) test vectors, git's wildmatch test suite, the RFC 9535 JSONPath examples, Unicode, BOMs
+  and UTF-16/32 files.
 - CLI tests run `devkit` in-process with in-memory standard streams and only write inside temporary directories. Every
   `--help` page is compared with an approved snapshot in `tests/DevKit.Cli.Tests/Snapshots`.
-- Line coverage on Linux when this was written: 99.7% for `DevKit.Core` and 96.3% for the CLI. About half of the
+- Line coverage on Linux when this was written: 99.8% for `DevKit.Core` and 97.2% for the CLI. About half of the
   uncovered CLI lines bind the real console, which in-process tests cannot reach.
 
 On every push and pull request, [CI](.github/workflows/ci.yml) runs on Linux, Windows and macOS and enforces:
@@ -488,8 +728,9 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 ## Configuration
 
-`devkit` reads no configuration files and needs no secrets of its own. The only environment variable it reads is the
-one you name with `hash hmac --key-env`.
+`devkit` reads no configuration files and needs no secrets of its own. The only environment it reads is the variable
+you name with `hash hmac --key-env` and the operating system's time zone, for `devkit time` without `--tz` (on Linux
+and macOS, `TZ` when it is set).
 
 | Name | Where | Purpose |
 |---|---|---|
@@ -501,7 +742,10 @@ one you name with `hash hmac --key-env`.
 - CSV values are always strings (no type inference), the delimiter is a single character and the quote is always `"`.
   Legacy encodings such as Windows-1252 must be converted to UTF-8 first (see the `iconv` example above).
 - JSON input must be UTF-8 and one document; comments and trailing commas are rejected. Large documents are held in
-  memory.
+  memory, by `json query` as well (`json diff` holds both documents). `json query` supports a subset of JSONPath: no
+  filters, slices, selector lists or functions.
+- `json diff` compares arrays by index; it does not detect items that were moved or inserted. It rejects objects that
+  repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
   links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
 - `base64 encode` writes one line and has no option to wrap it.
@@ -512,6 +756,13 @@ one you name with `hash hmac --key-env`.
   as Slack's `v0:<timestamp>:<body>`, must be built before it is piped in.
 - `uuid` creates versions 4 and 7 only; the name-based versions 3 and 5 and the older time-based versions 1 and 6
   are not offered.
+- `time` reads Unix seconds and milliseconds (not microseconds or nanoseconds) and ISO 8601 in the extended format
+  only: no basic format such as `20261214T050000Z`, week or ordinal dates, or leap seconds (`:60`), and only the years
+  0001 to 9999. A fixed offset such as `+05:30` is not accepted as a `--tz` zone. Zone rules, including what counts as
+  daylight saving time, are the operating system's, so they are as current as its updates, and Windows keeps less
+  history than the tz database: past times can get a different offset there (New York in January 1974 or India in the
+  1940s, for example). IANA zones that CLDR does not map to a Windows zone, such as `Antarctica/Troll`, work only on
+  Linux and macOS, and on Linux only with the tz database's capitals.
 - Native binaries are not code-signed.
 
 ## License and credits
@@ -520,6 +771,9 @@ one you name with `hash hmac --key-env`.
 
 Built on [System.CommandLine](https://github.com/dotnet/command-line-api) and
 [Microsoft.Extensions.FileSystemGlobbing](https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing).
+The Windows and IANA time zone ID mapping that `devkit time` uses is derived from the
+[Unicode CLDR](https://cldr.unicode.org/) under the Unicode License v3; see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which the package and the release archives include.
 Tested with [xUnit](https://xunit.net/), [Shouldly](https://github.com/shouldly/shouldly),
 [coverlet](https://github.com/coverlet-coverage/coverlet) and
 [ReportGenerator](https://github.com/danielpalme/ReportGenerator).
