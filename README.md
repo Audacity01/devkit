@@ -227,7 +227,8 @@ so a script can check a webhook delivery. The signature can be hex or Base64 (st
 optional), with or without a prefix such as GitHub's `sha256=` or Slack's `v0=`. A prefix that names another
 algorithm, a signature of the wrong length or one that is neither hex nor Base64 is also a mismatch, and the message
 says why. On a mismatch the computed HMAC is not shown, since it would be a valid signature for whatever was sent.
-Problems with the key or the options are usage errors (exit code 2).
+A missing, empty or malformed key and a bad combination of options are usage errors (exit code 2), so a script can
+tell a configuration problem from a forged delivery; a key file or input that cannot be read is exit code 3.
 
 ### URLs
 
@@ -411,7 +412,7 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
 | 1 | Invalid input data, a failed check (`json validate`, `hash verify`, `hash compare`, `hash hmac --verify`) or a regex timeout |
-| 2 | Usage error: unknown command, bad option value, empty search text, invalid regular expression |
+| 2 | Usage error: unknown command, bad option value, empty search text, invalid regular expression, missing or malformed `hash hmac` key |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |
 

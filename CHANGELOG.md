@@ -13,7 +13,8 @@ project uses [Semantic Versioning](https://semver.org/).
   for standard input), dropping one trailing line break unless `--no-trim` is given; `--key-encoding hex|base64`
   decodes a key written that way. `--verify <signature>` checks a hex or Base64 signature, optionally prefixed like
   GitHub's `sha256=`, in constant time and exits with 0 on a match and 1 otherwise, without printing the computed
-  HMAC. Problems with the key are usage errors (exit code 2), and no message includes the key.
+  HMAC. A missing, empty or malformed key is a usage error (exit code 2) and a key file that cannot be read is exit
+  code 3; no message includes the key.
 
 ## [1.1.0] - 2026-12-14
 
