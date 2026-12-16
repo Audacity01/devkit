@@ -1,0 +1,16 @@
+Description:
+  Print what a JSONPath selects, one compact JSON value per line (exit code 1 if nothing matches)
+
+Usage:
+  devkit json query <path> [<input>] [options]
+
+Arguments:
+  <path>   JSONPath such as '$.items[0].name' (quote it for the shell): $ is the root, then .name or ['name'], [0] or
+           [-1] (from the end), .* or [*] (every member or element), and .. before any of them (at any depth)
+  <input>  JSON file; omit or use - to read standard input
+
+Options:
+  -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  -r, --raw            Print strings as plain text, without quotes or escapes; other values stay JSON
+  --first              Print only the first match
+  -?, -h, --help       Show help and usage information

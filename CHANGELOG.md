@@ -5,6 +5,16 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `json query <path> [input]` prints the values a JSONPath selects, one compact JSON value per line, from a file or
+  standard input. The path is a subset of RFC 9535: the root `$`, `.name` and `['name']` (or `["name"]`, with JSON
+  escapes), array indexes such as `[0]` and `[-1]` (from the end), the wildcard `.*` or `[*]`, and `..` before any of
+  them for a search at any depth. `-r/--raw` prints strings without quotes or escapes, `--first` stops at the first
+  match, and `-o` writes to a file. When nothing matches, the command says so on standard error and exits with 1, as
+  `grep` does; an invalid path is a usage error (exit code 2) that names the column of the problem, and filters,
+  slices and selector lists are reported as not supported.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
