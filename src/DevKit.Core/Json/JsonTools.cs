@@ -22,11 +22,28 @@ public sealed record JsonFormatOptions
     public int IndentSize { get; init; } = 2;
 }
 
-/// <summary>Formats, minifies and validates JSON documents.</summary>
+/// <summary>Options for <see cref="JsonTools.QueryAsync"/>.</summary>
+public sealed record JsonQueryOptions
+{
+    /// <summary>
+    /// Gets a value indicating whether string values are written as plain text, without quotes or escapes, instead
+    /// of as JSON. Other values are written as JSON either way.
+    /// </summary>
+    public bool Raw { get; init; }
+
+    /// <summary>Gets a value indicating whether to stop after the first match.</summary>
+    public bool FirstOnly { get; init; }
+}
+
+/// <summary>Formats, minifies, validates and queries JSON documents.</summary>
 public static class JsonTools
 {
     /// <summary>The largest indentation <see cref="JsonFormatOptions.IndentSize"/> accepts.</summary>
     public const int MaxIndentSize = 16;
+
+    // Query output is collected in a buffer of about this size before it is written, so that many small matches
+    // become a few large writes.
+    private const int QueryBufferSize = 64 * 1024;
 
     private static readonly byte[] s_newLine = [(byte)'\n'];
     private static readonly byte[] s_utf8Bom = [0xEF, 0xBB, 0xBF];
@@ -62,6 +79,81 @@ public static class JsonTools
 
         await output.WriteAsync(s_newLine, cancellationToken).ConfigureAwait(false);
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads one JSON document from <paramref name="input"/> and writes each value that <paramref name="path"/>
+    /// selects to <paramref name="output"/>, in document order, each followed by a newline: as compact JSON or, with
+    /// <see cref="JsonQueryOptions.Raw"/>, strings as plain text. The whole document is held in memory; the matches
+    /// are written as they are found, and <see cref="JsonQueryOptions.FirstOnly"/> stops the search at the first.
+    /// </summary>
+    /// <returns>The number of values written; 0 when the path selects nothing.</returns>
+    /// <exception cref="JsonException">The input is not valid JSON or not UTF-8.</exception>
+    /// <exception cref="FormatException">
+    /// A selected value holds a string with an unpaired surrogate escape such as <c>\uD800</c>, which cannot be written
+    /// as UTF-8 text.
+    /// </exception>
+    public static async Task<int> QueryAsync(
+        Stream input, Stream output, JsonPath path, JsonQueryOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(options);
+
+        using var document = await ParseDocumentAsync(input, cancellationToken).ConfigureAwait(false);
+
+        var buffer = new ArrayBufferWriter<byte>(QueryBufferSize);
+        var count = 0;
+        using (var writer = new Utf8JsonWriter(buffer, CreateWriterOptions(indented: false)))
+        {
+            foreach (var match in path.Select(document.RootElement))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                WriteMatch(match, writer, buffer, options.Raw);
+                buffer.Write(s_newLine);
+                count++;
+                if (options.FirstOnly)
+                {
+                    break;
+                }
+
+                if (buffer.WrittenCount >= QueryBufferSize)
+                {
+                    await output.WriteAsync(buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+                    buffer.ResetWrittenCount();
+                }
+            }
+        }
+
+        await output.WriteAsync(buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        return count;
+    }
+
+    private static void WriteMatch(JsonElement match, Utf8JsonWriter writer, ArrayBufferWriter<byte> buffer, bool raw)
+    {
+        try
+        {
+            if (raw && match.ValueKind == JsonValueKind.String)
+            {
+                Encoding.UTF8.GetBytes(match.GetString(), buffer);
+            }
+            else
+            {
+                // Reset lets the writer start another top-level value after this one.
+                match.WriteTo(writer);
+                writer.Flush();
+                writer.Reset();
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            // JsonDocument accepts an escaped lone surrogate such as "\uD800" but cannot turn it into text.
+            throw new FormatException(
+                "A selected value holds a string with an unpaired surrogate escape such as \\uD800, which is not valid Unicode text.",
+                ex);
+        }
     }
 
     /// <summary>Checks whether <paramref name="input"/> holds exactly one valid JSON document.</summary>
