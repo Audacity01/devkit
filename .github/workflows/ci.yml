@@ -117,4 +117,6 @@ jobs:
           echo 'PDw_Pz8-Pg' | ./publish/devkit base64 decode --url | grep -qxF '<<???>>'
           ./publish/devkit uuid --version 7 --count 3 \
             | grep -cE '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' | grep -qx 3
+          echo '{"store":{"books":[{"title":"Café"},{"title":"Zoë"}]}}' \
+            | ./publish/devkit json query '$..books[-1].title' --raw | grep -qxF 'Zoë'
           ls -l publish/devkit
