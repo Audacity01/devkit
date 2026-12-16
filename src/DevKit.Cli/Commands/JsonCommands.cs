@@ -1,16 +1,18 @@
 using System.CommandLine;
+using System.Text.Json;
 using DevKit.Core.Json;
 
 namespace DevKit.Cli.Commands;
 
-/// <summary><c>devkit json format | minify | validate</c>.</summary>
+/// <summary><c>devkit json format | minify | validate | diff</c>.</summary>
 internal static class JsonCommands
 {
-    public static Command Create(CliConsole console) => new("json", "Format, minify and validate JSON")
+    public static Command Create(CliConsole console) => new("json", "Format, minify, validate and compare JSON")
     {
         Format(console),
         Minify(console),
         Validate(console),
+        Diff(console),
     };
 
     private static Command Format(CliConsole console)
@@ -90,6 +92,54 @@ internal static class JsonCommands
             return exitCode;
         });
         return command;
+    }
+
+    private static Command Diff(CliConsole console)
+    {
+        var left = new Argument<string>("left") { Description = "First (old) JSON file; - reads standard input" };
+        var right = new Argument<string>("right") { Description = "Second (new) JSON file; - reads standard input, but not for both" };
+        var json = new Option<bool>("--json")
+        {
+            Description = "Print the differences as a JSON array of {op, path, left, right} objects instead of +, - and ~ lines",
+        };
+        var command = new Command("diff", "Compare two JSON documents, ignoring formatting and key order (exit code 1 if they differ)")
+        {
+            left,
+            right,
+            json,
+        };
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(left) == CliIO.StdioPath && result.GetValue(right) == CliIO.StdioPath)
+            {
+                result.AddError("only one of <left> and <right> can be - (standard input).");
+            }
+        });
+        CliAction.Set(command, console, async (parse, ct) =>
+        {
+            using var leftDocument = await ReadForDiffAsync(parse.GetValue(left)!, console, ct);
+            using var rightDocument = await ReadForDiffAsync(parse.GetValue(right)!, console, ct);
+            var differences = JsonDiff.Compare(leftDocument.RootElement, rightDocument.RootElement, ct);
+            var count = parse.GetValue(json)
+                ? await JsonDiff.WriteJsonAsync(differences, console.StandardOutput, ct)
+                : await JsonDiff.WriteTextAsync(differences, console.StandardOutput, ct);
+            return count == 0 ? ExitCodes.Success : ExitCodes.Failure;
+        });
+        return command;
+    }
+
+    /// <summary>Reads one side of a diff; invalid JSON is reported with the path it came from.</summary>
+    private static async Task<JsonDocument> ReadForDiffAsync(string path, CliConsole console, CancellationToken cancellationToken)
+    {
+        await using var stream = CliIO.OpenInput(path, console);
+        try
+        {
+            return await JsonDiff.ReadDocumentAsync(stream, cancellationToken);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"{path}: {JsonValidationResult.FromException(ex).Describe()}", ex);
+        }
     }
 
     private static async Task<int> RewriteAsync(

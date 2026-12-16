@@ -1,0 +1,13 @@
+Description:
+  Compare two JSON documents, ignoring formatting and key order (exit code 1 if they differ)
+
+Usage:
+  devkit json diff <left> <right> [options]
+
+Arguments:
+  <left>   First (old) JSON file; - reads standard input
+  <right>  Second (new) JSON file; - reads standard input, but not for both
+
+Options:
+  --json          Print the differences as a JSON array of {op, path, left, right} objects instead of +, - and ~ lines
+  -?, -h, --help  Show help and usage information
