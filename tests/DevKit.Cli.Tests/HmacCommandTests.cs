@@ -252,6 +252,18 @@ public sealed class HmacCommandTests
         result.Stderr.ShouldNotContain(Convert.ToBase64String(right));
     }
 
+    [Theory]
+    [InlineData("sha384", Sha384, "HMAC-SHA384")]
+    [InlineData("sha512", Sha512, "HMAC-SHA512")]
+    public async Task Verify_reports_a_mismatch_with_the_chosen_algorithm(string algorithm, string signature, string display)
+    {
+        var result = await RunAsync(Data + "!", "--key-env", "DEVKIT_KEY", "-a", algorithm, "--verify", signature);
+
+        result.ExitCode.ShouldBe(1);
+        result.Stdout.ShouldBeEmpty();
+        result.Stderr.ShouldBe($"MISMATCH: - does not match the signature ({display})\n");
+    }
+
     [Fact]
     public async Task Verify_reports_a_mismatch_for_a_different_key()
     {
@@ -265,6 +277,7 @@ public sealed class HmacCommandTests
     }
 
     [Theory]
+    [InlineData("", "the signature is not hex or Base64")] // --verify "$HEADER" when the delivery had no signature header
     [InlineData("not a signature", "the signature is not hex or Base64")]
     [InlineData("sha256=", "the signature is not hex or Base64")]
     [InlineData("sha512=" + Sha256, "the signature's 'sha512=' prefix does not match HMAC-SHA256")]
