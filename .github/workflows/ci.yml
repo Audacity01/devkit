@@ -117,4 +117,6 @@ jobs:
           echo 'PDw_Pz8-Pg' | ./publish/devkit base64 decode --url | grep -qxF '<<???>>'
           ./publish/devkit uuid --version 7 --count 3 \
             | grep -cE '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' | grep -qx 3
+          ./publish/devkit time 1797224400 --tz 'India Standard Time' --json \
+            | grep -qF '"time": "2026-12-14T10:30:00+05:30"'
           ls -l publish/devkit
