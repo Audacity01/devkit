@@ -5,6 +5,16 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `hash hmac` computes an HMAC-SHA256 (or, with `-a`, HMAC-SHA384 or HMAC-SHA512) of a file or standard input,
+  streaming, and prints it as lowercase hex or, with `--base64`, as Base64. The key is never an argument:
+  `--key-env <variable>` reads it from an environment variable and `--key-file <file>` from a file's raw bytes (`-`
+  for standard input), dropping one trailing line break unless `--no-trim` is given; `--key-encoding hex|base64`
+  decodes a key written that way. `--verify <signature>` checks a hex or Base64 signature, optionally prefixed like
+  GitHub's `sha256=`, in constant time and exits with 0 on a match and 1 otherwise, without printing the computed
+  HMAC. Problems with the key are usage errors (exit code 2), and no message includes the key.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
