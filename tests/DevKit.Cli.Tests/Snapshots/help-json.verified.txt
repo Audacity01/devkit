@@ -1,5 +1,5 @@
 Description:
-  Format, minify, validate and query JSON
+  Format, minify, validate, query and compare JSON
 
 Usage:
   devkit json [command] [options]
@@ -12,3 +12,4 @@ Commands:
   minify <input>        Remove all insignificant whitespace from JSON
   validate <inputs>     Check that each input is one valid JSON document (exit code 1 if any is not)
   query <path> <input>  Print what a JSONPath selects, one compact JSON value per line (exit code 1 if nothing matches)
+  diff <left> <right>   Compare two JSON documents, ignoring formatting and key order (exit code 1 if they differ)

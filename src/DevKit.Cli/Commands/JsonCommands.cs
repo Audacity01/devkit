@@ -1,18 +1,20 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using System.Text.Json;
 using DevKit.Core.Json;
 
 namespace DevKit.Cli.Commands;
 
-/// <summary><c>devkit json format | minify | validate | query</c>.</summary>
+/// <summary><c>devkit json format | minify | validate | query | diff</c>.</summary>
 internal static class JsonCommands
 {
-    public static Command Create(CliConsole console) => new("json", "Format, minify, validate and query JSON")
+    public static Command Create(CliConsole console) => new("json", "Format, minify, validate, query and compare JSON")
     {
         Format(console),
         Minify(console),
         Validate(console),
         Query(console),
+        Diff(console),
     };
 
     private static Command Format(CliConsole console)
@@ -143,6 +145,40 @@ internal static class JsonCommands
         return command;
     }
 
+    private static Command Diff(CliConsole console)
+    {
+        var left = new Argument<string>("left") { Description = "First (old) JSON file; - reads standard input" };
+        var right = new Argument<string>("right") { Description = "Second (new) JSON file; - reads standard input, but not for both" };
+        var json = new Option<bool>("--json")
+        {
+            Description = "Print the differences as a JSON array of {op, path, left, right} objects instead of +, - and ~ lines",
+        };
+        var command = new Command("diff", "Compare two JSON documents, ignoring formatting and key order (exit code 1 if they differ)")
+        {
+            left,
+            right,
+            json,
+        };
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(left) == CliIO.StdioPath && result.GetValue(right) == CliIO.StdioPath)
+            {
+                result.AddError("only one of <left> and <right> can be - (standard input).");
+            }
+        });
+        CliAction.Set(command, console, async (parse, ct) =>
+        {
+            using var leftDocument = await ReadForDiffAsync(parse.GetValue(left)!, console, ct);
+            using var rightDocument = await ReadForDiffAsync(parse.GetValue(right)!, console, ct);
+            var differences = JsonDiff.Compare(leftDocument.RootElement, rightDocument.RootElement, ct);
+            var count = parse.GetValue(json)
+                ? await JsonDiff.WriteJsonAsync(differences, console.StandardOutput, ct)
+                : await JsonDiff.WriteTextAsync(differences, console.StandardOutput, ct);
+            return count == 0 ? ExitCodes.Success : ExitCodes.Failure;
+        });
+        return command;
+    }
+
     // A custom parser, so an invalid path is a usage error (exit code 2) reported with the command's help hint.
     private static JsonPath? ParsePath(ArgumentResult result)
     {
@@ -155,6 +191,28 @@ internal static class JsonCommands
         {
             result.AddError($"invalid path '{token}' at column {ex.Column}: {ex.Reason}.");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads one side of a diff. Invalid JSON, and valid JSON that cannot be compared (a repeated property name or an
+    /// unpaired surrogate escape), are reported with the path they came from. Only invalid JSON is called invalid, so
+    /// the message never contradicts <c>json validate</c>.
+    /// </summary>
+    private static async Task<JsonDocument> ReadForDiffAsync(string path, CliConsole console, CancellationToken cancellationToken)
+    {
+        await using var stream = CliIO.OpenInput(path, console);
+        try
+        {
+            return await JsonDiff.ReadDocumentAsync(stream, cancellationToken);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"{path}: {JsonValidationResult.FromException(ex).Describe()}", ex);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException($"{path}: {ex.Message}", ex);
         }
     }
 

@@ -6,8 +6,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
-One .NET command-line tool, `devkit`, for everyday developer chores: format, validate and query JSON, convert CSV
-and JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, and a find-and-replace
+One .NET command-line tool, `devkit`, for everyday developer chores: format, validate, query and compare JSON, convert
+CSV and JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, and a find-and-replace
 that previews before it writes.
 
 > **Status:** v1.1.0, maintained. The tool is on nuget.org as
@@ -21,8 +21,9 @@ that previews before it writes.
 
 ## What it does
 
-- **`devkit json`**: pretty-print, minify or validate JSON, and pick values out of it with a JSONPath such as
-  `$.orders[*].id`. Non-ASCII text stays readable (`é`, not `\u00e9`).
+- **`devkit json`**: pretty-print, minify or validate JSON, pick values out of it with a JSONPath such as
+  `$.orders[*].id`, or compare two documents by structure, ignoring formatting and key order. Non-ASCII text stays
+  readable (`é`, not `\u00e9`).
 - **`devkit csv`**: convert RFC 4180 CSV to JSON and back (quoted commas, escaped quotes, multi-line fields), and
   print per-column statistics.
 - **`devkit base64`**: encode and decode files of any size in a streaming way, as standard Base64 or as base64url
@@ -176,6 +177,78 @@ put it in single quotes, since `$` and `[` are special there; in cmd.exe, use do
   both.
 - Like the other `json` commands, `query` reads the whole document into memory before it searches; the matches are
   then written as they are found.
+
+#### Comparing JSON
+
+`json diff <left> <right>` compares two documents by structure and value and prints one line per difference:
+`+ path value` for an added value, `- path value` for a removed one and `~ path old -> new` for a change. Like the Unix
+`diff`, it exits with 0 when the documents are equal and 1 when they differ:
+
+```console
+$ cat old.json
+{"name": "devkit", "version": "1.1.0", "tags": ["json", "csv"], "owner": {"login": "ada", "id": 42}, "draft": true}
+$ cat new.json
+{
+  "version": "1.2.0",
+  "name": "devkit",
+  "tags": ["json", "csv", "jwt"],
+  "owner": {"id": 42.0, "login": "grace"},
+  "license": null
+}
+$ devkit json diff old.json new.json
+- $.draft true
++ $.license null
+~ $.owner.login "ada" -> "grace"
++ $.tags[2] "jwt"
+~ $.version "1.1.0" -> "1.2.0"
+$ echo $?
+1
+$ devkit json minify new.json | devkit json diff - new.json && echo same
+same
+$ cat a.json
+{"id": 9007199254740993, "café": {"prix": 1.50}}
+$ cat b.json
+{"café": {"prix": 1.5, "devise": "EUR"}, "id": 9007199254740992}
+$ devkit json diff a.json b.json
++ $['café'].devise "EUR"
+~ $.id 9007199254740993 -> 9007199254740992
+$ devkit json diff a.json b.json --json
+[
+  {
+    "op": "added",
+    "path": "$['café'].devise",
+    "right": "EUR"
+  },
+  {
+    "op": "changed",
+    "path": "$.id",
+    "left": 9007199254740993,
+    "right": 9007199254740992
+  }
+]
+$ devkit json diff old.json broken.json
+error: broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end which is not supported in this mode.
+```
+
+- **What counts as equal:** whitespace and the order of an object's members never matter. Array items are compared by
+  index, so an item inserted at the front shows up as a change to every item after it. Strings are compared
+  ordinally after unescaping: `"\u00e9"` equals `"é"`, but there is no case folding or Unicode normalization.
+  Numbers are compared by their exact decimal value: `1`, `1.0`, `1e0` and `10E-1` are equal, and so are `0` and
+  `-0`, but `9007199254740993` and `9007199254740992` differ even though they round to the same `double`. A value
+  whose type changes, such as `1` to `"1"` or an object to an array, is one `~` line for the whole value.
+- **Paths** start at `$`. A member whose name is an ASCII identifier is written `.name`; any other name goes in
+  brackets, as in `$['first name']` or `$['café']`, with `'`, `\` and control characters escaped as in RFC 9535
+  normalized paths (`\'`, `\\`, `\n`, `\u001b`). Array items are `[0]`, `[1]` and so on. Lines are sorted by path:
+  members by name in ordinal (UTF-16 code unit) order, items by index. Every path is also a `json query` path, so
+  `devkit json query '$.owner.login' new.json` prints the new value, `"grace"`.
+- **Inputs:** either one can be `-` for standard input, but not both (exit code 2). Invalid JSON exits with 1 and the
+  error names the input, as above. So does valid JSON that cannot be compared: an object that has the same property
+  name twice (the comparison would be ambiguous) or a string with an unpaired surrogate escape such as `\ud800`; the
+  error says where, as in `error: data.json: The object at $.items[0] has the property name "id" more than once, so it
+  cannot be compared.`
+- **`--json`** prints an array of `{op, path, left, right}` objects, where `op` is `added`, `removed` or `changed`.
+  `left` is left out for an added value and `right` for a removed one, so a `null` value is never confused with a
+  missing one. Equal documents print `[]`.
 
 ### CSV
 
@@ -435,7 +508,7 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data, a failed check (`json validate`, `hash verify`, `hash compare`), no match (`json query`) or a regex timeout |
+| 1 | Invalid input data, a failed check (`json validate`, `hash verify`, `hash compare`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
 | 2 | Usage error: unknown command, bad option value, empty search text, invalid regular expression or JSONPath |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |
@@ -450,7 +523,7 @@ flowchart LR
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, JsonPath, CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
+        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TextReplacer, TextFileCodec, GlobFilter,<br/>GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -493,7 +566,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 1,110 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 1,300 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -526,8 +599,10 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 - CSV values are always strings (no type inference), the delimiter is a single character and the quote is always `"`.
   Legacy encodings such as Windows-1252 must be converted to UTF-8 first (see the `iconv` example above).
 - JSON input must be UTF-8 and one document; comments and trailing commas are rejected. Large documents are held in
-  memory, by `json query` as well. `json query` supports a subset of JSONPath: no filters, slices, selector lists or
-  functions.
+  memory, by `json query` as well (`json diff` holds both documents). `json query` supports a subset of JSONPath: no
+  filters, slices, selector lists or functions.
+- `json diff` compares arrays by index; it does not detect items that were moved or inserted. It rejects objects that
+  repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
   links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
 - `base64 encode` writes one line and has no option to wrap it.

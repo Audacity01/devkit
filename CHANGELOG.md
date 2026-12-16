@@ -14,6 +14,13 @@ project uses [Semantic Versioning](https://semver.org/).
   match, and `-o` writes to a file. When nothing matches, the command says so on standard error and exits with 1, as
   `grep` does; an invalid path is a usage error (exit code 2) that names the column of the problem, and filters,
   slices and selector lists are reported as not supported.
+- `json diff <left> <right>` compares two JSON documents by structure and value. Formatting and the order of object
+  members are ignored, array items are compared by index, strings ordinally, and numbers by exact decimal value (`1`
+  equals `1.0`, but `9007199254740993` does not equal `9007199254740992`). It prints one `+ path value`,
+  `- path value` or `~ path old -> new` line per difference, sorted by path, with paths such as `$.items[0].name` and
+  `$['café']` that `json query` accepts; `--json` prints an array of `{op, path, left, right}` objects instead. Either
+  input can be `-` for standard input. Like `diff`, it exits with 0 when the documents are equal and 1 when they differ. Invalid JSON, and
+  an object that repeats a property name, also exit with 1, and the error names the input.
 
 ## [1.1.0] - 2026-12-14
 
