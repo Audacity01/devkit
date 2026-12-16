@@ -5,6 +5,20 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `devkit time [value]` shows a time in UTC, in a time zone, as Unix seconds and milliseconds, and relative to now
+  ("3 hours ago", "in 2 days"); with no value it shows the current time, and `-` reads the value from standard input.
+  A number is Unix seconds below 100,000,000,000 and milliseconds from there up, unless `--unit s` or `--unit ms`
+  says which; anything else must be an ISO 8601 / RFC 3339 date or date and time, and one without an offset is read
+  as UTC. `--tz` takes an IANA ID (`Asia/Kolkata`) or a Windows ID (`India Standard Time`) on Windows, Linux and
+  macOS alike, through the Unicode CLDR mapping that the tool now carries, since it runs without ICU; the default is
+  the computer's time zone. The zone line marks daylight saving time, and `--json` prints one object. An invalid or
+  out-of-range value exits with 1; an unknown zone, a bad `--unit`, or `--unit` without a Unix timestamp exits
+  with 2.
+- `THIRD-PARTY-NOTICES.md`, with the Unicode License v3 that covers the CLDR data, in the repository, the NuGet package
+  and the release archives.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
