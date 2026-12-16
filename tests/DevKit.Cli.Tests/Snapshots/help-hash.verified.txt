@@ -1,5 +1,5 @@
 Description:
-  Compute, verify and compare file checksums
+  Compute, verify and compare file checksums, and compute or verify HMACs
 
 Usage:
   devkit hash [command] [options]
@@ -11,3 +11,4 @@ Commands:
   compute <inputs>           Print '<digest>  <file>' lines, the format sha256sum -c reads
   verify <input> <expected>  Check a file against a published digest (exit code 1 on a mismatch)
   compare <first> <second>   Compare two files by digest (exit code 1 if they differ)
+  hmac <input>               Compute or verify an HMAC with a key read from an environment variable or a file

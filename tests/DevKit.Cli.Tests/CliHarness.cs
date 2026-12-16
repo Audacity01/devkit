@@ -19,11 +19,15 @@ internal static class CliHarness
         RunAsync(args, Encoding.UTF8.GetBytes(stdin));
 
     public static async Task<CliResult> RunAsync(
-        string[] args, byte[]? stdin, CancellationToken? cancellationToken = null, TimeProvider? timeProvider = null)
+        string[] args,
+        byte[]? stdin,
+        CancellationToken? cancellationToken = null,
+        TimeProvider? timeProvider = null,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         var stdout = new MemoryStream();
         var stderr = new StringWriter { NewLine = "\n" };
-        var console = CreateConsole(stdout, stderr, stdin, timeProvider);
+        var console = CreateConsole(stdout, stderr, stdin, timeProvider, environment);
 
         var exitCode = await DevKitApp.RunAsync(
             args, console, HelpWidth, cancellationToken ?? TestContext.Current.CancellationToken);
@@ -31,11 +35,15 @@ internal static class CliHarness
     }
 
     /// <summary>
-    /// Creates a console over in-memory streams; with no arguments, one that reads nothing, discards output and uses
-    /// the system clock.
+    /// Creates a console over in-memory streams; with no arguments, one that reads nothing, discards output, uses
+    /// the system clock and sees no environment variables, so no test depends on the real environment.
     /// </summary>
     public static CliConsole CreateConsole(
-        MemoryStream? stdout = null, TextWriter? stderr = null, byte[]? stdin = null, TimeProvider? timeProvider = null)
+        MemoryStream? stdout = null,
+        TextWriter? stderr = null,
+        byte[]? stdin = null,
+        TimeProvider? timeProvider = null,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         stdout ??= new MemoryStream();
         return new CliConsole
@@ -46,6 +54,7 @@ internal static class CliHarness
             Error = stderr ?? TextWriter.Null,
             IsInputRedirected = stdin is not null,
             TimeProvider = timeProvider ?? TimeProvider.System,
+            GetEnvironmentVariable = name => environment?.GetValueOrDefault(name),
         };
     }
 }

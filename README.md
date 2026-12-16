@@ -7,8 +7,8 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
 One .NET command-line tool, `devkit`, for everyday developer chores: format, validate, query and compare JSON, convert
-CSV and JSON, Base64, file checksums, URL encoding and parsing, JWT decoding, UUID generation, Unix time and time zone
-conversion, and a find-and-replace that previews before it writes.
+CSV and JSON, Base64, file checksums and HMACs, URL encoding and parsing, JWT decoding, UUID generation, Unix time and
+time zone conversion, and a find-and-replace that previews before it writes.
 
 > **Status:** v1.1.0, maintained. The tool is on nuget.org as
 > [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit): `dotnet tool install -g Audacity01.DevKit`.
@@ -29,7 +29,8 @@ conversion, and a find-and-replace that previews before it writes.
 - **`devkit base64`**: encode and decode files of any size in a streaming way, as standard Base64 or as base64url
   (`--url`), the URL-safe form used in JWTs.
 - **`devkit hash`**: SHA-256 (or MD5/SHA-1/SHA-384/SHA-512) checksums in `sha256sum` format; verify a download
-  against a published digest; compare two files.
+  against a published digest; compare two files. `hash hmac` computes an HMAC-SHA256/384/512 with a key from an
+  environment variable or a file, and checks a webhook signature in constant time.
 - **`devkit url`**: percent-encode and decode, parse a URL into parts, build a URL with encoded query parameters.
 - **`devkit jwt`**: decode a JSON Web Token's header and payload and show its `iat`, `nbf` and `exp` times in UTC and
   relative to now. It does **not** verify the signature.
@@ -329,6 +330,46 @@ OK: hello.txt matches (MD5)
 `compute` output can be saved and checked with `sha256sum -c`. `verify` infers the algorithm from the digest length
 unless `-a` is given, and exits with 1 on a mismatch. `compare a b` exits with 0 when two files are identical.
 
+### HMACs
+
+```console
+$ export WEBHOOK_SECRET="It's a Secret to Everybody"
+$ printf 'Hello, World!' > payload.json
+$ devkit hash hmac payload.json --key-env WEBHOOK_SECRET
+757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17
+$ SIGNATURE=sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17
+$ devkit hash hmac payload.json --key-env WEBHOOK_SECRET --verify "$SIGNATURE"
+OK: payload.json matches the signature (HMAC-SHA256)
+$ printf 'Hello, World?' | devkit hash hmac --key-env WEBHOOK_SECRET --verify "$SIGNATURE"
+MISMATCH: - does not match the signature (HMAC-SHA256)
+$ echo 4a656665 > jefe.hex
+$ printf 'what do ya want for nothing?' | devkit hash hmac --key-file jefe.hex --key-encoding hex -a sha512 --base64
+Fkt6e/z4GeLjlfvnO1bgo4e9ZCIugx/WECcM1+olBVSXWL91wFqZSm0DT2X48Ob9yuqxo01Ka0tjbgcKOLznNw==
+$ devkit hash hmac payload.json --key "$WEBHOOK_SECRET"
+error: the key cannot be an argument, where shell history and process lists would keep it; use --key-env <variable> or --key-file <file>.
+```
+
+The first example is the one in GitHub's guide to validating webhook deliveries, and the last HMAC is RFC 4231 test
+case 2. The input is streamed, so it can be of any size.
+
+The key is never a command-line argument, where shell history and process listings would keep it. `--key-env NAME`
+reads it from an environment variable (pass the variable's name, not its value), and `--key-file <file>` reads a
+file's bytes; `--key-file -` reads the key from standard input when the input is a file. One trailing line break is
+dropped from a key file, as editors and `echo` add one, unless `--no-trim` is given. `--key-encoding` says how the
+key is written: `utf8` (the default) takes the text or bytes as they are, `hex` and `base64` decode it. Error
+messages never include the key, and a key file over 64 KiB is refused as probably the wrong file.
+
+`-a/--algorithm` picks `sha256` (the default), `sha384` or `sha512`. The HMAC is printed as lowercase hex, or as
+Base64 with `--base64`.
+
+`--verify <signature>` compares in constant time and exits with 0 when the signature matches and 1 when it does not,
+so a script can check a webhook delivery. The signature can be hex or Base64 (standard or URL-safe, padding
+optional), with or without a prefix such as GitHub's `sha256=` or Slack's `v0=`. A prefix that names another
+algorithm, a signature of the wrong length or one that is neither hex nor Base64 is also a mismatch, and the message
+says why. On a mismatch the computed HMAC is not shown, since it would be a valid signature for whatever was sent.
+A missing, empty or malformed key and a bad combination of options are usage errors (exit code 2), so a script can
+tell a configuration problem from a forged delivery; a key file or input that cannot be read is exit code 3.
+
 ### URLs
 
 ```console
@@ -597,8 +638,8 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, `hash verify`, `hash compare`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
-| 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath |
+| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
+| 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath, missing or malformed `hash hmac` key |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |
 
@@ -612,7 +653,7 @@ flowchart LR
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
+        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -640,6 +681,10 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   output directories, and refuses binary or non-UTF files rather than risk corrupting them. Files keep their
   encoding, byte-order mark and line endings, and are replaced with a write-then-rename so an interrupted run cannot
   truncate one. In the same spirit, text in an encoding the tool cannot be sure of is rejected, not guessed at.
+- **Keys stay off the command line.** `hash hmac` reads its key only from an environment variable or a file, because
+  arguments end up in shell history and in process listings that other users can read. A `--key` option is
+  recognised only to refuse it without repeating the value, key buffers are zeroed after use, and a failed
+  `--verify` does not print the HMAC it computed.
 - **A small gitignore matcher instead of a library.** `Microsoft.Extensions.FileSystemGlobbing`, which handles
   `--include` and `--exclude`, cannot express `.gitignore` rules: an exclude always wins over an include, so there is
   no ordered `!` negation, and it has no `?`, no `[...]` sets and no directory-only patterns. `GitIgnoreMatcher` is a
@@ -661,13 +706,14 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 1,550 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 1,750 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
 
-- xUnit v3 with Shouldly on Microsoft.Testing.Platform; table-driven cases cover RFC 4180 edge cases, RFC 4648 and
-  FIPS 180 test vectors, git's wildmatch test suite, the RFC 9535 JSONPath examples, Unicode, BOMs and UTF-16/32 files.
+- xUnit v3 with Shouldly on Microsoft.Testing.Platform; table-driven cases cover RFC 4180 edge cases, RFC 4648,
+  FIPS 180 and RFC 4231 (HMAC) test vectors, git's wildmatch test suite, the RFC 9535 JSONPath examples, Unicode, BOMs
+  and UTF-16/32 files.
 - CLI tests run `devkit` in-process with in-memory standard streams and only write inside temporary directories. Every
   `--help` page is compared with an approved snapshot in `tests/DevKit.Cli.Tests/Snapshots`.
 - Line coverage on Linux when this was written: 99.8% for `DevKit.Core` and 97.2% for the CLI. About half of the
@@ -682,8 +728,9 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 ## Configuration
 
-`devkit` reads no configuration files and needs no secrets. The only environment it reads is the operating system's
-time zone, for `devkit time` without `--tz` (on Linux and macOS, `TZ` when it is set).
+`devkit` reads no configuration files and needs no secrets of its own. The only environment it reads is the variable
+you name with `hash hmac --key-env` and the operating system's time zone, for `devkit time` without `--tz` (on Linux
+and macOS, `TZ` when it is set).
 
 | Name | Where | Purpose |
 |---|---|---|
@@ -704,6 +751,9 @@ time zone, for `devkit time` without `--tz` (on Linux and macOS, `TZ` when it is
 - `base64 encode` writes one line and has no option to wrap it.
 - `jwt decode` reads signed JWTs (three parts) only, not encrypted ones (JWE). It never verifies signatures or
   enforces `exp`/`nbf`; it is for reading a token, not for deciding whether to trust it.
+- `hash hmac` offers SHA-2 HMACs only (no HMAC-SHA1 or HMAC-MD5). `--verify` takes one signature: a header that
+  carries several values, such as Stripe's `t=...,v1=...`, must be split first, and a provider's signed text, such
+  as Slack's `v0:<timestamp>:<body>`, must be built before it is piped in.
 - `uuid` creates versions 4 and 7 only; the name-based versions 3 and 5 and the older time-based versions 1 and 6
   are not offered.
 - `time` reads Unix seconds and milliseconds (not microseconds or nanoseconds) and ISO 8601 in the extended format

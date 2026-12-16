@@ -1,0 +1,21 @@
+Description:
+  Compute or verify an HMAC with a key read from an environment variable or a file
+
+Usage:
+  devkit hash hmac [<input>] [options]
+
+Arguments:
+  <input>  File to authenticate (any bytes); omit or use - to read standard input
+
+Options:
+  -a, --algorithm <sha256|sha384|sha512>  Hash function (default: sha256)
+  --key-env <variable>                    Read the key from this environment variable (give its name, not the key)
+  --key-file <file>                       Read the key from this file (raw bytes; one trailing line break is dropped);
+                                          - reads standard input
+  --key-encoding <base64|hex|utf8>        How the key is written: utf8 (default: the text or bytes as they are), hex or
+                                          base64
+  --no-trim                               Keep a trailing line break in the key file as part of the key
+  --base64                                Print the HMAC as Base64 instead of lowercase hex
+  --verify <signature>                    Check the input against this hex or Base64 signature, such as sha256=<hex>,
+                                          in constant time (exit code 1 if it does not match)
+  -?, -h, --help                          Show help and usage information

@@ -12,6 +12,7 @@ dotnet tool install --global Audacity01.DevKit
 | `devkit csv to-json\|from-json\|stats` | Convert between RFC 4180 CSV and JSON; per-column statistics |
 | `devkit base64 encode\|decode` | Streaming Base64 for files of any size, or base64url with `--url` |
 | `devkit hash compute\|verify\|compare` | SHA-256 (and others) checksums in `sha256sum` format |
+| `devkit hash hmac` | HMAC-SHA256/384/512 with the key from an environment variable or file; constant-time `--verify` for webhook signatures |
 | `devkit url encode\|decode\|parse\|build` | Percent-encoding, URL parsing and query building |
 | `devkit jwt decode` | Show a JWT's header, payload and `iat`/`nbf`/`exp` times; does not verify the signature |
 | `devkit uuid` | Random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time |

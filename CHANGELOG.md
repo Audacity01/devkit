@@ -21,6 +21,14 @@ project uses [Semantic Versioning](https://semver.org/).
   `$['café']` that `json query` accepts; `--json` prints an array of `{op, path, left, right}` objects instead. Either
   input can be `-` for standard input. Like `diff`, it exits with 0 when the documents are equal and 1 when they
   differ. Invalid JSON, and an object that repeats a property name, also exit with 1, and the error names the input.
+- `hash hmac` computes an HMAC-SHA256 (or, with `-a`, HMAC-SHA384 or HMAC-SHA512) of a file or standard input,
+  streaming, and prints it as lowercase hex or, with `--base64`, as Base64. The key is never an argument:
+  `--key-env <variable>` reads it from an environment variable and `--key-file <file>` from a file's raw bytes (`-`
+  for standard input), dropping one trailing line break unless `--no-trim` is given; `--key-encoding hex|base64`
+  decodes a key written that way. `--verify <signature>` checks a hex or Base64 signature, optionally prefixed like
+  GitHub's `sha256=`, in constant time and exits with 0 on a match and 1 otherwise, without printing the computed
+  HMAC. A missing, empty or malformed key is a usage error (exit code 2) and a key file that cannot be read is exit
+  code 3; no message includes the key.
 - `devkit time [value]` shows a time in UTC, in a time zone, as Unix seconds and milliseconds, and relative to now
   ("3 hours ago", "in 2 days"); with no value it shows the current time, and `-` reads the value from standard input.
   A number is Unix seconds below 100,000,000,000 and milliseconds from there up, unless `--unit s` or `--unit ms`
