@@ -14,6 +14,8 @@ project uses [Semantic Versioning](https://semver.org/).
   Audacity01.DevKit" section has the commands.
 - The package has an icon, and its description and tags lead with checking config files such as `appsettings.json`
   in CI; the other commands are listed as supporting utilities.
+- CI installs the package it builds and runs it three ways (a tool path, `dnx` and a local tool manifest), and the
+  release workflow refuses to publish a package with any other ID. Release notes start with install commands.
 
 ## [1.2.0] - 2026-12-17
 

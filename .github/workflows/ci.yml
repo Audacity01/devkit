@@ -80,12 +80,55 @@ jobs:
         if: runner.os == 'Linux'
         run: dotnet pack src/DevKit.Cli -c Release --no-build -o artifacts
 
+      - name: Install and run the package the three documented ways
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(artifacts/*.nupkg)
+          if [[ ${#packages[@]} -ne 1 || "${packages[0]}" != artifacts/devkit-cli.*.nupkg ]]; then
+            echo "::error::Expected one package, artifacts/devkit-cli.<version>.nupkg; found: ${packages[*]:-none}"
+            exit 1
+          fi
+          package="$PWD/${packages[0]}"
+          version="${package##*/devkit-cli.}"
+          version="${version%.nupkg}"
+
+          # The nuspec carries the ID, the icon and the readme that nuget.org shows.
+          unzip -p "$package" devkit-cli.nuspec > "$RUNNER_TEMP/devkit-cli.nuspec"
+          grep -qF '<id>devkit-cli</id>' "$RUNNER_TEMP/devkit-cli.nuspec"
+          grep -qF '<icon>icon.png</icon>' "$RUNNER_TEMP/devkit-cli.nuspec"
+          unzip -l "$package" icon.png README.md THIRD-PARTY-NOTICES.md tools/net10.0/any/devkit.dll
+
+          # Install only the package just built: a NuGet config with no other source, and an empty package cache.
+          smoke="$RUNNER_TEMP/package-smoke"
+          mkdir -p "$smoke/manifest"
+          printf '<configuration><packageSources><clear /><add key="ci" value="%s" /></packageSources></configuration>\n' \
+            "$(dirname "$package")" > "$smoke/nuget.config"
+          export NUGET_PACKAGES="$smoke/packages"
+          cd "$smoke"
+
+          # 1. As a tool on a path, which is what a global install does.
+          dotnet tool install devkit-cli --version "$version" --tool-path bin --configfile nuget.config
+          [[ "$(bin/devkit --version)" == "$version"* ]]
+
+          # 2. Without installing, through dnx; "--" sends what follows to devkit, so dnx does not read --version itself.
+          [[ "$(dnx --configfile nuget.config "devkit-cli@$version" -- --version)" == "$version"* ]]
+          echo '{"a": 1}' | dnx --configfile nuget.config "devkit-cli@$version" -- json minify | grep -qxF '{"a":1}'
+
+          # 3. From a local tool manifest, as a repository or CI job would pin it.
+          cd manifest
+          dotnet new tool-manifest
+          dotnet tool install devkit-cli --version "$version" --configfile ../nuget.config
+          [[ "$(dotnet tool list --local | awk '$1 == "devkit-cli" && $3 == "devkit" { print $2 }')" == "$version" ]]
+          [[ "$(dotnet devkit --version)" == "$version"* ]]
+
       - name: Upload the package
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
         with:
           name: nuget-package
-          path: artifacts/*.nupkg
+          path: artifacts/devkit-cli.*.nupkg
           if-no-files-found: error
 
   native-aot:
