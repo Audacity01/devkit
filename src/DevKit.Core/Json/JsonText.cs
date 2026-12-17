@@ -253,4 +253,22 @@ internal sealed class JsonLineMap
         var line = index >= 0 ? index : ~index - 1;
         return (line, offset - _lineStarts[line]);
     }
+
+    /// <summary>
+    /// Converts a 1-based line and byte position, as the parser reports them, to the 1-based column in characters
+    /// (UTF-16 code units, as editors and CI annotations count them) in <paramref name="json"/>, the text this map was
+    /// made from. A line that the text does not have keeps the byte position, and a position past the end of the text
+    /// counts to the end.
+    /// </summary>
+    public long Column(ReadOnlySpan<byte> json, long line, long position)
+    {
+        if (line < 1 || line > _lineStarts.Count || position < 1)
+        {
+            return position;
+        }
+
+        var start = _lineStarts[(int)(line - 1)];
+        var length = (int)Math.Min(position - 1, json.Length - start);
+        return Encoding.UTF8.GetCharCount(json.Slice(start, length)) + 1;
+    }
 }

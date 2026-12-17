@@ -12,4 +12,6 @@ Options:
   --indent <spaces>    Spaces per indentation level (0-16) [default: 2]
   --jsonc              Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments, which the output keeps,
                        and trailing commas. On by default for appsettings*.json, launchSettings.json and *.jsonc files
+  --check              Write nothing; exit with 1 if the input is not already formatted. A byte-order mark and CRLF
+                       line endings are ignored
   -?, -h, --help       Show help and usage information

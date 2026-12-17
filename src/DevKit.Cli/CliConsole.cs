@@ -45,7 +45,10 @@ internal sealed class CliConsole
     /// </summary>
     public Func<IReadOnlyDictionary<string, string>> GetEnvironmentVariables { get; init; } = ReadEnvironmentVariables;
 
-    /// <summary>Gets the directory that relative paths and globs in <c>config substitute --files</c> start from.</summary>
+    /// <summary>
+    /// Gets the directory that relative paths and globs in <c>config check</c> and <c>config substitute</c> start from,
+    /// and that the paths they report are relative to: the current directory, or a temporary directory in tests.
+    /// </summary>
     public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
 
     /// <summary>Creates a console bound to the process's real standard streams.</summary>

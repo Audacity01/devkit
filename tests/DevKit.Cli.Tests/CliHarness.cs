@@ -18,6 +18,10 @@ internal static class CliHarness
     public static Task<CliResult> RunWithInputAsync(string stdin, params string[] args) =>
         RunAsync(args, Encoding.UTF8.GetBytes(stdin));
 
+    /// <summary>Runs <c>devkit</c> as if <paramref name="directory"/> were the current directory.</summary>
+    public static Task<CliResult> RunInAsync(string directory, params string[] args) =>
+        RunAsync(args, stdin: null, workingDirectory: directory);
+
     public static async Task<CliResult> RunAsync(
         string[] args,
         byte[]? stdin,

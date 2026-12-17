@@ -21,6 +21,19 @@ project uses [Semantic Versioning](https://semver.org/).
   the issues that track them (#16 and #17). The command exits with 1 when no key matches a variable, as the action
   fails, and with 3 when a pattern matches no file. `docs/config-substitute.md` has the rules, CI snippets and a
   table of differences from the action.
+- `config check <patterns...>` checks JSON config files the way .NET reads them and reports every problem with its
+  file, line and column (in characters), naming keys but never printing a value. Patterns are paths or globs relative
+  to the current directory (`*`, `?`, `[...]` and `**` for any depth, case ignored); the search skips `.git`, `bin`,
+  `obj` and `node_modules`, and with `--gitignore` whatever `.gitignore` files exclude. `appsettings*.json` files are
+  checked as `json validate` checks them (JSONC, an object at the top level, no key set twice in any spelling); other
+  files are checked as JSON, or as JSONC for `launchSettings.json`, `*.jsonc` or with `--jsonc`, and for a property
+  name repeated in one object. `--env-layers` also reports each key that an `appsettings.{Environment}.json` sets but
+  the `appsettings.json` beside it does not have (keys compared ignoring case and shown in full, such as
+  `Loging:LogLevel:Default`), except new array items and keys below a `{}`, `[]` or `null` placeholder.
+  `--format text|json|github|azure-pipelines` writes plain lines, one JSON report, GitHub Actions `::error`
+  annotations or Azure Pipelines `##vso[task.logissue]` commands. Exit codes: 0 clean, 1 problems, 2 usage, 3 a
+  pattern that matches no file (as in `config substitute`) or a file that could not be read. `docs/config-check.md`
+  has the rules, CI snippets for GitHub Actions, Azure Pipelines and GitLab, and the output formats.
 - JSON with comments (JSONC), read the way .NET reads `appsettings.json`. The `json` commands (`format`, `minify`,
   `validate`, `query` and `diff`) read files named `appsettings*.json`, `launchSettings.json` or `*.jsonc` as JSONC,
   and any input with `--jsonc`: `//` and `/* */` comments and trailing commas are accepted exactly where .NET's JSON
@@ -33,6 +46,10 @@ project uses [Semantic Versioning](https://semver.org/).
   trailing commas are dropped. Bytes that are not valid text are still rejected, where .NET would read them as
   U+FFFD replacement characters.
 - When strict JSON fails only because of comments or trailing commas, the error says so and names `--jsonc`.
+- `json format --check` writes nothing: it exits with 0 when the input is already exactly what `json format` would
+  write (with the same `--indent` and `--jsonc`), and otherwise names the first line that differs and exits with 1, so
+  CI can enforce the formatting. Text is compared, not bytes: a UTF-8 byte-order mark, UTF-16 or UTF-32 JSONC input
+  and CRLF line endings do not count. `--check` with `-o` is a usage error.
 - Differential tests check the JSONC reading against .NET's own `ConfigurationBuilder().AddJsonFile()` on the 192
   configuration files that `dotnet new` writes for 33 template variants with the .NET 10 and .NET 11 SDKs, and on
   over 120 edge cases; `DEVKIT_JSONC_CORPUS` adds a directory of files of your own.
@@ -56,6 +73,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An error about a misspelt `true`, `false` or `null`, such as `"Debug": tru`, no longer prints the rest of the file.
+  .NET's parser quotes everything from the misspelt literal to the end of the input, so `json validate`, `json format`
+  and the other `json` commands, `config substitute` and `config check` could print the values that followed it,
+  connection strings and keys included. The message now quotes only the letters up to the first one that differs from
+  the literal, such as `'tru,'`.
 - `json format` and `json minify` no longer crash, after writing part of the output, on a string or property name
   with an unpaired surrogate escape such as `\ud800`. They report it and exit with 1, as `json query` does, and write
   nothing.

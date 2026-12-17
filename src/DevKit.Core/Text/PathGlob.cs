@@ -74,4 +74,34 @@ public sealed class PathGlob
 
         return Wildmatch.IsMatch(_glob, relativePath.Replace('\\', '/'), _ignoreCase);
     }
+
+    /// <summary>
+    /// Gets whether a file below a directory could match, so that a search can skip the directories that cannot hold a
+    /// match. It matches the directory's names against the glob's, which <see cref="MaxDepth"/> does not: for
+    /// <c>*/config/*.json</c>, a search enters every directory directly below <see cref="BaseDirectory"/> but, below
+    /// those, only directories named <c>config</c>.
+    /// </summary>
+    /// <param name="relativeDirectory">The directory's path relative to <see cref="BaseDirectory"/>, with <c>/</c> or <c>\</c> separators.</param>
+    public bool CanMatchBelow(string relativeDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(relativeDirectory);
+
+        var segments = _glob.Split('/');
+        var names = relativeDirectory.Replace('\\', '/').Split('/');
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (i < segments.Length && segments[i] == "**")
+            {
+                return true; // any depth from here on
+            }
+
+            // The last segment names the files, so a directory must match one of the segments before it.
+            if (i >= segments.Length - 1 || !Wildmatch.IsMatch(segments[i], names[i], _ignoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

@@ -140,6 +140,24 @@ public sealed class JsonToolsTests
         result.Error.ShouldBe(error);
     }
 
+    [Theory]
+    [InlineData("{\"Debug\": tru, \"Password\": \"hunter2\"}", "'tru,' is an invalid JSON literal. Expected the literal 'true'.")]
+    [InlineData("{\"Debug\": fals\n, \"Password\": \"hunter2\"}", "'fals' is an invalid JSON literal. Expected the literal 'false'.")]
+    [InlineData("{\"Debug\": nulx \"hunter2\"}", "'nulx' is an invalid JSON literal. Expected the literal 'null'.")]
+    [InlineData("[tRue, \"hunter2\"]", "'tR' is an invalid JSON literal. Expected the literal 'true'.")]
+    [InlineData("[né, \"hunter2\"]", "'né' is an invalid JSON literal. Expected the literal 'null'.")]
+    [InlineData("[nu", "'nu' is an invalid JSON literal. Expected the literal 'null'.")]
+    [InlineData("{\"a\": tru}", "'tru}' is an invalid JSON literal. Expected the literal 'true'.")]
+    [InlineData("{\"a\": tru, \"b\": \" LineNumber: 0 | x\"}", "'tru,' is an invalid JSON literal. Expected the literal 'true'.")]
+    public async Task A_misspelt_literal_is_quoted_without_the_rest_of_the_input(string input, string error)
+    {
+        // The parser's own message quotes everything from the literal to the end of the input, values included.
+        var result = await JsonTools.ValidateAsync(FromText(input), Ct);
+
+        result.Error.ShouldBe(error);
+        result.Error!.ShouldNotContain("hunter2");
+    }
+
     [Fact]
     public async Task Format_rejects_input_that_is_not_utf8_and_reports_where()
     {

@@ -8,5 +8,8 @@ Options:
   -?, -h, --help  Show help and usage information
 
 Commands:
-  substitute  Set existing keys in JSON files from environment variables named after them, such as
-              ConnectionStrings__Default or Logging.LogLevel.Default (no key is added, and values are never printed)
+  check <patterns>  Check JSON config files as .NET reads them: syntax, duplicate keys and, with --env-layers,
+                    environment overrides (exit code 1 if any problem is found; values are never printed)
+  substitute        Set existing keys in JSON files from environment variables named after them, such as
+                    ConnectionStrings__Default or Logging.LogLevel.Default (no key is added, and values are never
+                    printed)

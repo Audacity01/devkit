@@ -76,4 +76,30 @@ public sealed class PathGlobTests
         Should.Throw<ArgumentNullException>(() => PathGlob.IsGlob(null!));
         Should.Throw<ArgumentNullException>(() => PathGlob.Parse("*", ignoreCase: false).IsMatch(null!));
     }
+
+    [Theory]
+    [InlineData("**/appsettings.json", "a/b/c", true)]
+    [InlineData("*.json", "src", false)]
+    [InlineData("*/appsettings.json", "src", true)]
+    [InlineData("*/appsettings.json", "src/Api", false)]
+    [InlineData("*/config/appsettings.json", "src", true)]
+    [InlineData("*/config/appsettings.json", "src/config", true)]
+    [InlineData("*/config/appsettings.json", "src\\config", true)]
+    [InlineData("*/config/appsettings.json", "src/other", false)]
+    [InlineData("*/config/appsettings.json", "src/config/bin", false)]
+    [InlineData("*/**/appsettings.json", "src/a/b/c", true)]
+    [InlineData("[st]*/**/appsettings.json", "docs/a", false)]
+    [InlineData("**", "a/b", true)]
+    public void Only_directories_that_could_hold_a_match_are_worth_entering(string pattern, string directory, bool expected)
+    {
+        PathGlob.Parse(pattern, ignoreCase: false).CanMatchBelow(directory).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Directory_names_ignore_case_only_when_asked()
+    {
+        PathGlob.Parse("*/config/*.json", ignoreCase: true).CanMatchBelow("SRC/CONFIG").ShouldBeTrue();
+        PathGlob.Parse("*/config/*.json", ignoreCase: false).CanMatchBelow("SRC/CONFIG").ShouldBeFalse();
+        Should.Throw<ArgumentNullException>(() => PathGlob.Parse("*", ignoreCase: false).CanMatchBelow(null!));
+    }
 }

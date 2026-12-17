@@ -121,4 +121,60 @@ public sealed class JsonCommandTests
         format.ExitCode.ShouldBe(1);
         format.Stdout.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task Format_check_passes_a_formatted_file_and_writes_nothing()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write("data.json", "{\r\n  \"a\": [\r\n    1\r\n  ]\r\n}\r\n");
+
+        var result = await CliHarness.RunAsync("json", "format", "--check", path);
+
+        result.ExitCode.ShouldBe(0, result.Stderr);
+        result.Stdout.ShouldBe($"{path}: formatted\n");
+        result.Stderr.ShouldBeEmpty();
+        Directory.GetFiles(temp.Root).ShouldBe([path]);
+    }
+
+    [Fact]
+    public async Task Format_check_fails_on_an_unformatted_file_and_leaves_it_unchanged()
+    {
+        using var temp = new TempDirectory();
+        const string Text = "{\n  \"a\": [1]\n}\n";
+        var path = temp.Write("data.json", Text);
+
+        var result = await CliHarness.RunAsync("json", "format", path, "--check");
+
+        result.ExitCode.ShouldBe(1);
+        result.Stdout.ShouldBeEmpty();
+        result.Stderr.ShouldBe($"{path}: not formatted; first difference at line 2\n");
+        temp.Read("data.json").ShouldBe(Text);
+    }
+
+    [Fact]
+    public async Task Format_check_reads_stdin_and_honours_indent_and_jsonc()
+    {
+        var indented = await CliHarness.RunWithInputAsync("[\n    1\n]\n", "json", "format", "--check", "--indent", "4");
+        var jsonc = await CliHarness.RunWithInputAsync("{\n  \"a\": 1 // one\n}\n", "json", "format", "--check", "--jsonc");
+        var strict = await CliHarness.RunWithInputAsync("{\n  \"a\": 1 // one\n}\n", "json", "format", "--check");
+
+        indented.ExitCode.ShouldBe(0, indented.Stderr);
+        indented.Stdout.ShouldBe("-: formatted\n");
+        jsonc.ExitCode.ShouldBe(0, jsonc.Stderr);
+        strict.ExitCode.ShouldBe(1);
+        strict.Stderr.ShouldContain("It is valid JSONC, though: --jsonc allows comments and trailing commas.");
+    }
+
+    [Fact]
+    public async Task Format_check_with_an_output_file_is_a_usage_error()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write("data.json", "[]\n");
+
+        var result = await CliHarness.RunAsync("json", "format", path, "--check", "-o", temp.PathOf("out.json"));
+
+        result.ExitCode.ShouldBe(2);
+        result.Stderr.ShouldStartWith("error: --check only reports, so it cannot be combined with -o/--output.\n");
+        Directory.GetFiles(temp.Root).ShouldBe([path]);
+    }
 }

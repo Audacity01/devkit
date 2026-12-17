@@ -7,6 +7,7 @@ internal static class ConfigCommands
 {
     public static Command Create(CliConsole console) => new("config", "Work with config files such as appsettings.json in CI")
     {
+        ConfigCheckCommand.Create(console),
         ConfigSubstituteCommand.Create(console),
     };
 }
