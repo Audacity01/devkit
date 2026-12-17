@@ -64,11 +64,22 @@ public static class JsonDiff
     /// The input is valid JSON (<see cref="JsonTools.ValidateAsync"/> accepts it) but breaks one of those two rules, so
     /// it cannot be compared; the message says where.
     /// </exception>
-    public static async Task<JsonDocument> ReadDocumentAsync(Stream input, CancellationToken cancellationToken = default)
+    public static Task<JsonDocument> ReadDocumentAsync(Stream input, CancellationToken cancellationToken = default) =>
+        ReadDocumentAsync(input, JsonSyntax.Strict, cancellationToken);
+
+    /// <summary>
+    /// Reads one document for <see cref="Compare"/> in the given dialect; with <see cref="JsonSyntax.Jsonc"/>, comments
+    /// and trailing commas are allowed (and ignored). See <see cref="ReadDocumentAsync(Stream, CancellationToken)"/>.
+    /// </summary>
+    /// <exception cref="JsonException">The input is not valid JSON (or JSONC) or not in a valid encoding.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The input is valid but repeats a property name in an object or has an unpaired surrogate escape.
+    /// </exception>
+    public static async Task<JsonDocument> ReadDocumentAsync(Stream input, JsonSyntax syntax, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        var document = await JsonTools.ParseDocumentAsync(input, cancellationToken).ConfigureAwait(false);
+        var document = await JsonTools.ParseDocumentAsync(input, syntax, cancellationToken).ConfigureAwait(false);
         try
         {
             CheckComparable(document.RootElement, new List<PathSegment>());
@@ -86,7 +97,7 @@ public static class JsonDiff
     /// lazily. Both elements must stay valid (their documents undisposed) while the result is enumerated.
     /// </summary>
     /// <remarks>
-    /// Property names must be unique and strings must be valid Unicode, as <see cref="ReadDocumentAsync"/> checks;
+    /// Property names must be unique and strings must be valid Unicode, as <see cref="ReadDocumentAsync(Stream, JsonSyntax, CancellationToken)"/> checks;
     /// a repeated name throws <see cref="ArgumentException"/> during the enumeration.
     /// </remarks>
     /// <exception cref="ArgumentException">Either element is <see langword="default"/>.</exception>

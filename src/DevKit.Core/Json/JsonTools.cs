@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Unicode;
 
 namespace DevKit.Core.Json;
 
@@ -20,6 +19,12 @@ public sealed record JsonFormatOptions
 
     /// <summary>Gets the number of spaces per indentation level (0 to 16).</summary>
     public int IndentSize { get; init; } = 2;
+
+    /// <summary>
+    /// Gets the dialect of the input. With <see cref="JsonSyntax.Jsonc"/>, indented output keeps the comments
+    /// (minified output drops them), and trailing commas are removed either way.
+    /// </summary>
+    public JsonSyntax Syntax { get; init; }
 }
 
 /// <summary>Options for <see cref="JsonTools.QueryAsync"/>.</summary>
@@ -33,6 +38,9 @@ public sealed record JsonQueryOptions
 
     /// <summary>Gets a value indicating whether to stop after the first match.</summary>
     public bool FirstOnly { get; init; }
+
+    /// <summary>Gets the dialect of the input.</summary>
+    public JsonSyntax Syntax { get; init; }
 }
 
 /// <summary>Formats, minifies, validates and queries JSON documents.</summary>
@@ -45,8 +53,10 @@ public static class JsonTools
     // become a few large writes.
     private const int QueryBufferSize = 64 * 1024;
 
+    private const string UnpairedSurrogateMessage =
+        "A string has an unpaired surrogate escape such as \\uD800, which is not valid Unicode text.";
+
     private static readonly byte[] s_newLine = [(byte)'\n'];
-    private static readonly byte[] s_utf8Bom = [0xEF, 0xBB, 0xBF];
 
     private static readonly JsonDocumentOptions s_documentOptions = new()
     {
@@ -57,9 +67,13 @@ public static class JsonTools
     /// <summary>
     /// Reads one JSON document from <paramref name="input"/> and writes it to <paramref name="output"/>,
     /// indented or minified, followed by a newline. Non-ASCII characters are written as-is rather than
-    /// re-escaped as <c>\uXXXX</c>.
+    /// re-escaped as <c>\uXXXX</c>. Nothing is written unless the whole document can be.
     /// </summary>
-    /// <exception cref="JsonException">The input is not valid JSON or not UTF-8.</exception>
+    /// <exception cref="JsonException">The input is not valid JSON (or JSONC) or not in a valid encoding.</exception>
+    /// <exception cref="FormatException">
+    /// A string or property name has an unpaired surrogate escape such as <c>\uD800</c>, which cannot be written as
+    /// UTF-8 text.
+    /// </exception>
     public static async Task FormatAsync(
         Stream input, Stream output, JsonFormatOptions options, CancellationToken cancellationToken = default)
     {
@@ -69,15 +83,31 @@ public static class JsonTools
         ArgumentOutOfRangeException.ThrowIfNegative(options.IndentSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.IndentSize, MaxIndentSize);
 
-        using var document = await ParseDocumentAsync(input, cancellationToken).ConfigureAwait(false);
+        var json = await JsonText.ReadAsync(input, options.Syntax, cancellationToken).ConfigureAwait(false);
 
-        await using (var writer = new Utf8JsonWriter(output, CreateWriterOptions(options.Indented, options.IndentSize)))
+        // Parsing first gives every command the same errors, whichever way the document is then written.
+        using var document = ParseDocument(json, options.Syntax);
+        var buffer = new ArrayBufferWriter<byte>(json.Length + 64);
+        try
         {
-            document.WriteTo(writer);
-            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (options.Syntax == JsonSyntax.Jsonc && options.Indented)
+            {
+                JsoncFormatter.WriteIndented(json.Span, buffer, options.IndentSize);
+            }
+            else
+            {
+                using var writer = new Utf8JsonWriter(buffer, CreateWriterOptions(options.Indented, options.IndentSize));
+                document.WriteTo(writer);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            // JsonDocument accepts an escaped lone surrogate such as "\uD800" but cannot turn it into text.
+            throw new FormatException(UnpairedSurrogateMessage, ex);
         }
 
-        await output.WriteAsync(s_newLine, cancellationToken).ConfigureAwait(false);
+        buffer.Write(s_newLine);
+        await output.WriteAsync(buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -88,7 +118,7 @@ public static class JsonTools
     /// are written as they are found, and <see cref="JsonQueryOptions.FirstOnly"/> stops the search at the first.
     /// </summary>
     /// <returns>The number of values written; 0 when the path selects nothing.</returns>
-    /// <exception cref="JsonException">The input is not valid JSON or not UTF-8.</exception>
+    /// <exception cref="JsonException">The input is not valid JSON (or JSONC) or not in a valid encoding.</exception>
     /// <exception cref="FormatException">
     /// A selected value holds a string with an unpaired surrogate escape such as <c>\uD800</c>, which cannot be written
     /// as UTF-8 text.
@@ -101,7 +131,7 @@ public static class JsonTools
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(options);
 
-        using var document = await ParseDocumentAsync(input, cancellationToken).ConfigureAwait(false);
+        using var document = await ParseDocumentAsync(input, options.Syntax, cancellationToken).ConfigureAwait(false);
 
         var buffer = new ArrayBufferWriter<byte>(QueryBufferSize);
         var count = 0;
@@ -171,51 +201,66 @@ public static class JsonTools
         }
     }
 
-    /// <summary>
-    /// Reads one JSON document. JSON text must be UTF-8 (RFC 8259), and <see cref="JsonDocument"/> does not check the
-    /// bytes inside strings: without this check, input such as Windows-1252 text would pass validation and be
-    /// written back with U+FFFD replacement characters. A UTF-8 byte-order mark is skipped.
-    /// </summary>
+    /// <summary>Reads one strict JSON document; see <see cref="ParseDocumentAsync(Stream, JsonSyntax, CancellationToken)"/>.</summary>
     /// <exception cref="JsonException">The input is not UTF-8 or not valid JSON.</exception>
-    internal static async Task<JsonDocument> ParseDocumentAsync(Stream input, CancellationToken cancellationToken)
+    internal static Task<JsonDocument> ParseDocumentAsync(Stream input, CancellationToken cancellationToken) =>
+        ParseDocumentAsync(input, JsonSyntax.Strict, cancellationToken);
+
+    /// <summary>
+    /// Reads one JSON document in the given dialect. The text must be UTF-8 (or, for JSONC, UTF-16 or UTF-32 with a
+    /// byte-order mark); a UTF-8 byte-order mark is skipped. See <see cref="JsonText.ReadAsync"/>.
+    /// </summary>
+    /// <exception cref="JsonException">The input is not in a valid encoding, or not a valid document.</exception>
+    internal static async Task<JsonDocument> ParseDocumentAsync(Stream input, JsonSyntax syntax, CancellationToken cancellationToken)
     {
-        // JsonDocument holds the whole document in memory anyway. Disposing a MemoryStream does not release its
-        // array (it owns no unmanaged resources), so the document can keep using it.
-        using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        ReadOnlyMemory<byte> json = buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
-        if (json.Span.StartsWith(s_utf8Bom))
-        {
-            json = json[s_utf8Bom.Length..];
-        }
-
-        if (!Utf8.IsValid(json.Span))
-        {
-            throw InvalidUtf8(json.Span);
-        }
-
-        if (json.Span.Trim(" \t\r\n"u8).IsEmpty)
-        {
-            // The parser's own message here talks about "isFinalBlock".
-            throw new JsonException("The input is empty.", path: null, lineNumber: 0, bytePositionInLine: 0);
-        }
-
-        return JsonDocument.Parse(json, s_documentOptions);
+        var json = await JsonText.ReadAsync(input, syntax, cancellationToken).ConfigureAwait(false);
+        return ParseDocument(json, syntax);
     }
 
-    private static JsonException InvalidUtf8(ReadOnlySpan<byte> json)
+    /// <summary>Parses UTF-8 text without a byte-order mark, as <see cref="JsonText.ToUtf8"/> returns it.</summary>
+    /// <exception cref="JsonException">The text is not a valid document.</exception>
+    internal static JsonDocument ParseDocument(ReadOnlyMemory<byte> json, JsonSyntax syntax)
     {
-        var offset = 0;
-        while (Rune.DecodeFromUtf8(json[offset..], out _, out var consumed) == OperationStatus.Done)
+        if (JsonText.IsBlank(json.Span, syntax, out var hasComments))
         {
-            offset += consumed;
+            // The parser's own message here talks about "isFinalBlock".
+            throw new JsonException(
+                hasComments ? "The input has only comments, no JSON value." : "The input is empty.",
+                path: null,
+                lineNumber: 0,
+                bytePositionInLine: 0);
         }
 
-        var before = json[..offset];
-        var line = before.Count((byte)'\n');
-        var position = offset - (before.LastIndexOf((byte)'\n') + 1);
-        return new JsonException(
-            $"The input is not UTF-8 (byte 0x{json[offset]:X2}); JSON text must be UTF-8.", path: null, line, position);
+        if (syntax == JsonSyntax.Jsonc)
+        {
+            return JsonDocument.Parse(json, Jsonc.DocumentOptions);
+        }
+
+        try
+        {
+            return JsonDocument.Parse(json, s_documentOptions);
+        }
+        catch (JsonException ex) when (IsValidJsonc(json.Span))
+        {
+            throw new JsoncOnlyException(ex);
+        }
+    }
+
+    private static bool IsValidJsonc(ReadOnlySpan<byte> json)
+    {
+        var reader = new Utf8JsonReader(json, Jsonc.ReaderOptions);
+        try
+        {
+            while (reader.Read())
+            {
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -237,18 +282,46 @@ public static class JsonTools
 /// <param name="Error">A description of the first error when the input is invalid.</param>
 /// <param name="Line">The 1-based line of the first error, when known.</param>
 /// <param name="Position">The 1-based byte position in that line, when known.</param>
+/// <param name="Syntax">The dialect the input was read in, which <see cref="Describe"/> names.</param>
 public sealed record JsonValidationResult(
-    bool IsValid, JsonValueKind RootKind, string? Error, long? Line, long? Position)
+    bool IsValid, JsonValueKind RootKind, string? Error, long? Line, long? Position, JsonSyntax Syntax = JsonSyntax.Strict)
 {
     /// <summary>Creates a result for a valid document.</summary>
     public static JsonValidationResult Valid(JsonValueKind rootKind) => new(true, rootKind, null, null, null);
 
+    /// <summary>
+    /// Gets a value indicating whether the input, though not valid JSON, is valid JSONC: it has comments or trailing
+    /// commas (see <see cref="JsoncOnlyException"/>).
+    /// </summary>
+    public bool IsValidJsonc { get; init; }
+
     /// <summary>Creates a result from a <see cref="JsonException"/>, with 1-based line and position.</summary>
-    public static JsonValidationResult FromException(JsonException exception)
+    public static JsonValidationResult FromException(JsonException exception, JsonSyntax syntax = JsonSyntax.Strict)
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        // The reader appends " LineNumber: 0 | BytePositionInLine: 5." (0-based); report 1-based values instead.
+        return new JsonValidationResult(
+            false, JsonValueKind.Undefined, MessageOf(exception), exception.LineNumber + 1, exception.BytePositionInLine + 1, syntax)
+        {
+            IsValidJsonc = exception is JsoncOnlyException,
+        };
+    }
+
+    /// <summary>Gets a one-line, human-readable description of the error.</summary>
+    public string Describe()
+    {
+        var dialect = Syntax == JsonSyntax.Jsonc ? "JSONC" : "JSON";
+        return IsValid
+            ? $"valid {dialect} ({RootKind.ToString().ToLowerInvariant()})"
+            : Line is null
+                ? $"invalid {dialect}: {Error}"
+                : $"invalid {dialect} at line {Line}, position {Position}: {Error}";
+    }
+
+    /// <summary>Gets the message of a parser exception, without the position the parser appends to it.</summary>
+    internal static string MessageOf(JsonException exception)
+    {
+        // The reader appends " LineNumber: 0 | BytePositionInLine: 5." (0-based); positions are reported 1-based instead.
         var message = exception.Message;
         var suffix = message.IndexOf(" LineNumber:", StringComparison.Ordinal);
         if (suffix >= 0)
@@ -257,16 +330,6 @@ public sealed record JsonValidationResult(
         }
 
         // Advice for the calling code, which a user of the tool cannot act on.
-        message = message.Replace(" Change the reader options.", string.Empty, StringComparison.Ordinal);
-
-        return new JsonValidationResult(
-            false, JsonValueKind.Undefined, message, exception.LineNumber + 1, exception.BytePositionInLine + 1);
+        return message.Replace(" Change the reader options.", string.Empty, StringComparison.Ordinal);
     }
-
-    /// <summary>Gets a one-line, human-readable description of the error.</summary>
-    public string Describe() => IsValid
-        ? $"valid JSON ({RootKind.ToString().ToLowerInvariant()})"
-        : Line is null
-            ? $"invalid JSON: {Error}"
-            : $"invalid JSON at line {Line}, position {Position}: {Error}";
 }
