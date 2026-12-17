@@ -35,14 +35,25 @@ internal static class JsonCommands
             }
         });
 
+        var jsonc = Symbols.Jsonc(
+            "Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments, which the output keeps, and trailing commas");
         var command = new Command("format", "Pretty-print JSON (non-ASCII text is kept as-is, not \\u-escaped)")
         {
             input,
             output,
             indent,
+            jsonc,
         };
-        CliAction.Set(command, console, (parse, ct) => RewriteAsync(
-            console, parse.GetValue(input), parse.GetValue(output), new JsonFormatOptions { IndentSize = parse.GetValue(indent) }, ct));
+        CliAction.Set(command, console, (parse, ct) =>
+        {
+            var inputPath = parse.GetValue(input);
+            var options = new JsonFormatOptions
+            {
+                IndentSize = parse.GetValue(indent),
+                Syntax = Symbols.SyntaxFor(inputPath, parse.GetValue(jsonc)),
+            };
+            return RewriteAsync(console, inputPath, parse.GetValue(output), options, ct);
+        });
         return command;
     }
 
@@ -50,9 +61,15 @@ internal static class JsonCommands
     {
         var input = Symbols.Input("JSON file");
         var output = Symbols.Output();
-        var command = new Command("minify", "Remove all insignificant whitespace from JSON") { input, output };
-        CliAction.Set(command, console, (parse, ct) => RewriteAsync(
-            console, parse.GetValue(input), parse.GetValue(output), JsonFormatOptions.Minified, ct));
+        var jsonc = Symbols.Jsonc(
+            "Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas, and leave both out, so the output is plain JSON");
+        var command = new Command("minify", "Remove all insignificant whitespace from JSON") { input, output, jsonc };
+        CliAction.Set(command, console, (parse, ct) =>
+        {
+            var inputPath = parse.GetValue(input);
+            var options = JsonFormatOptions.Minified with { Syntax = Symbols.SyntaxFor(inputPath, parse.GetValue(jsonc)) };
+            return RewriteAsync(console, inputPath, parse.GetValue(output), options, ct);
+        });
         return command;
     }
 
@@ -63,9 +80,13 @@ internal static class JsonCommands
             Description = "JSON files to check; omit or use - to read standard input",
             Arity = ArgumentArity.ZeroOrMore,
         };
+        var jsonc = Symbols.Jsonc(
+            "Check each input as .NET reads appsettings.json: allow // and /* */ comments and trailing commas, and report "
+            + "what stops .NET loading it, such as a duplicate key (keys ignore case) or a top level that is not an object");
         var command = new Command("validate", "Check that each input is one valid JSON document (exit code 1 if any is not)")
         {
             inputs,
+            jsonc,
         };
         CliAction.Set(command, console, async (parse, ct) =>
         {
@@ -73,13 +94,23 @@ internal static class JsonCommands
             var exitCode = ExitCodes.Success;
             foreach (var path in paths)
             {
+                if (Symbols.SyntaxFor(path, parse.GetValue(jsonc)) == JsonSyntax.Jsonc)
+                {
+                    if (!await ValidateConfigurationAsync(path, console, ct))
+                    {
+                        exitCode = ExitCodes.Failure;
+                    }
+
+                    continue;
+                }
+
                 JsonValidationResult result;
                 await using (var stream = CliIO.OpenInput(path, console))
                 {
                     result = await JsonTools.ValidateAsync(stream, ct);
                 }
 
-                var line = $"{path ?? CliIO.StdioPath}: {result.Describe()}";
+                var line = $"{path ?? CliIO.StdioPath}: {Describe(result)}";
                 if (result.IsValid)
                 {
                     console.Out.WriteLine(line);
@@ -108,6 +139,7 @@ internal static class JsonCommands
         var output = Symbols.Output();
         var raw = new Option<bool>("--raw", "-r") { Description = "Print strings as plain text, without quotes or escapes; other values stay JSON" };
         var first = new Option<bool>("--first") { Description = "Print only the first match" };
+        var jsonc = Symbols.Jsonc("Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas");
         var command = new Command(
             "query",
             "Print what a JSONPath selects, one compact JSON value per line (exit code 1 if nothing matches)")
@@ -117,18 +149,25 @@ internal static class JsonCommands
             output,
             raw,
             first,
+            jsonc,
         };
         CliAction.Set(command, console, async (parse, ct) =>
         {
             var query = parse.GetValue(path)!;
             var inputPath = parse.GetValue(input);
-            var options = new JsonQueryOptions { Raw = parse.GetValue(raw), FirstOnly = parse.GetValue(first) };
+            var options = new JsonQueryOptions
+            {
+                Raw = parse.GetValue(raw),
+                FirstOnly = parse.GetValue(first),
+                Syntax = Symbols.SyntaxFor(inputPath, parse.GetValue(jsonc)),
+            };
 
             await using var target = OutputTarget.Open(parse.GetValue(output), console);
             int matches;
             await using (var source = CliIO.OpenInput(inputPath, console))
             {
-                matches = await JsonTools.QueryAsync(source, target.Stream, query, options, ct);
+                matches = await ReportingJsonErrorsAsync(
+                    options.Syntax, () => JsonTools.QueryAsync(source, target.Stream, query, options, ct));
             }
 
             if (matches == 0)
@@ -153,11 +192,13 @@ internal static class JsonCommands
         {
             Description = "Print the differences as a JSON array of {op, path, left, right} objects instead of +, - and ~ lines",
         };
+        var jsonc = Symbols.Jsonc("Read both inputs as JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas");
         var command = new Command("diff", "Compare two JSON documents, ignoring formatting and key order (exit code 1 if they differ)")
         {
             left,
             right,
             json,
+            jsonc,
         };
         command.Validators.Add(result =>
         {
@@ -168,8 +209,8 @@ internal static class JsonCommands
         });
         CliAction.Set(command, console, async (parse, ct) =>
         {
-            using var leftDocument = await ReadForDiffAsync(parse.GetValue(left)!, console, ct);
-            using var rightDocument = await ReadForDiffAsync(parse.GetValue(right)!, console, ct);
+            using var leftDocument = await ReadForDiffAsync(parse.GetValue(left)!, parse.GetValue(jsonc), console, ct);
+            using var rightDocument = await ReadForDiffAsync(parse.GetValue(right)!, parse.GetValue(jsonc), console, ct);
             var differences = JsonDiff.Compare(leftDocument.RootElement, rightDocument.RootElement, ct);
             var count = parse.GetValue(json)
                 ? await JsonDiff.WriteJsonAsync(differences, console.StandardOutput, ct)
@@ -199,16 +240,17 @@ internal static class JsonCommands
     /// unpaired surrogate escape), are reported with the path they came from. Only invalid JSON is called invalid, so
     /// the message never contradicts <c>json validate</c>.
     /// </summary>
-    private static async Task<JsonDocument> ReadForDiffAsync(string path, CliConsole console, CancellationToken cancellationToken)
+    private static async Task<JsonDocument> ReadForDiffAsync(string path, bool jsonc, CliConsole console, CancellationToken cancellationToken)
     {
+        var syntax = Symbols.SyntaxFor(path, jsonc);
         await using var stream = CliIO.OpenInput(path, console);
         try
         {
-            return await JsonDiff.ReadDocumentAsync(stream, cancellationToken);
+            return await JsonDiff.ReadDocumentAsync(stream, syntax, cancellationToken);
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"{path}: {JsonValidationResult.FromException(ex).Describe()}", ex);
+            throw new InvalidDataException($"{path}: {Describe(JsonValidationResult.FromException(ex, syntax))}", ex);
         }
         catch (InvalidDataException ex)
         {
@@ -222,10 +264,62 @@ internal static class JsonCommands
         await using var target = OutputTarget.Open(output, console);
         await using (var source = CliIO.OpenInput(input, console))
         {
-            await JsonTools.FormatAsync(source, target.Stream, options, cancellationToken);
+            await ReportingJsonErrorsAsync(options.Syntax, async () =>
+            {
+                await JsonTools.FormatAsync(source, target.Stream, options, cancellationToken);
+                return true;
+            });
         }
 
         await target.CommitAsync(cancellationToken);
         return ExitCodes.Success;
     }
+
+    /// <summary>
+    /// Checks one input as .NET reads a configuration file, printing <c>valid JSONC</c> or one line per problem.
+    /// </summary>
+    /// <returns>Whether the input is valid.</returns>
+    private static async Task<bool> ValidateConfigurationAsync(string? path, CliConsole console, CancellationToken cancellationToken)
+    {
+        JsonConfigurationResult result;
+        await using (var stream = CliIO.OpenInput(path, console))
+        {
+            result = await JsonConfigurationFile.ReadAsync(stream, cancellationToken);
+        }
+
+        var name = path ?? CliIO.StdioPath;
+        if (result.IsValid)
+        {
+            console.Out.WriteLine($"{name}: valid JSONC (object)");
+            return true;
+        }
+
+        foreach (var problem in result.Problems)
+        {
+            console.Error.WriteLine($"{name}: {problem.Describe()}");
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="body"/>, describing a parse error as <see cref="Describe"/> does: an error in JSONC input
+    /// is called invalid JSONC, and JSON that is only invalid because of comments or trailing commas says so.
+    /// </summary>
+    private static async Task<T> ReportingJsonErrorsAsync<T>(JsonSyntax syntax, Func<Task<T>> body)
+    {
+        try
+        {
+            return await body();
+        }
+        catch (JsonException ex) when (syntax == JsonSyntax.Jsonc || ex is JsoncOnlyException)
+        {
+            throw new InvalidDataException(Describe(JsonValidationResult.FromException(ex, syntax)), ex);
+        }
+    }
+
+    /// <summary>Describes a result, pointing to <c>--jsonc</c> when the input is valid JSONC but not JSON.</summary>
+    private static string Describe(JsonValidationResult result) => result.IsValidJsonc
+        ? $"{result.Describe()} It is valid JSONC, though: --jsonc allows comments and trailing commas."
+        : result.Describe();
 }

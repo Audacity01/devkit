@@ -10,4 +10,6 @@ Arguments:
 Options:
   -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
   --indent <spaces>    Spaces per indentation level (0-16) [default: 2]
+  --jsonc              Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments, which the output keeps,
+                       and trailing commas. On by default for appsettings*.json, launchSettings.json and *.jsonc files
   -?, -h, --help       Show help and usage information

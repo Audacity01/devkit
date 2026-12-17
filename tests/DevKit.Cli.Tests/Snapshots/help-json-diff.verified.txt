@@ -10,4 +10,6 @@ Arguments:
 
 Options:
   --json          Print the differences as a JSON array of {op, path, left, right} objects instead of +, - and ~ lines
+  --jsonc         Read both inputs as JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing
+                  commas. On by default for appsettings*.json, launchSettings.json and *.jsonc files
   -?, -h, --help  Show help and usage information
