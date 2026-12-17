@@ -1,0 +1,12 @@
+Description:
+  Work with config files such as appsettings.json in CI
+
+Usage:
+  devkit config [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  substitute  Set existing keys in JSON files from environment variables named after them, such as
+              ConnectionStrings__Default or Logging.LogLevel.Default (no key is added, and values are never printed)

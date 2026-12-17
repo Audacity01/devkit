@@ -7,6 +7,20 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `config substitute --files <globs>` sets keys that already exist in JSON and JSONC files, such as
+  `appsettings.json`, from environment variables named after them, with the JSON rules of the archived
+  `microsoft/variable-substitution` GitHub Action, whose JSON tests it passes: a name such as
+  `ConnectionStrings.Default` is a path of keys (`__` and `:` separate keys too, so `ConnectionStrings__Default` works
+  from any shell), array items are numbered keys (`Features.0.Enabled`), keys match case-sensitively, no key is ever
+  added, and the value keeps the type the key has in the file (a number stays a number when the variable holds one).
+  Unlike the action, only the replaced values change, so comments, formatting, key order, trailing commas, the
+  byte-order mark and the encoding stay; values are never printed, not even in errors; and every file is read and
+  substituted before any is written, so an invalid file, a pattern that matches nothing or a read-only file leaves all
+  of them unchanged. `--files` takes paths and globs separated by commas, as the action's `files` input does, or by new
+  lines; `--dry-run` lists the keys that would change. XML and YAML files are refused with exit code 2 and a link to
+  the issues that track them (#16 and #17). The command exits with 1 when no key matches a variable, as the action
+  fails, and with 3 when a pattern matches no file. `docs/config-substitute.md` has the rules, CI snippets and a
+  table of differences from the action.
 - JSON with comments (JSONC), read the way .NET reads `appsettings.json`. The `json` commands (`format`, `minify`,
   `validate`, `query` and `diff`) read files named `appsettings*.json`, `launchSettings.json` or `*.jsonc` as JSONC,
   and any input with `--jsonc`: `//` and `/* */` comments and trailing commas are accepted exactly where .NET's JSON
@@ -45,6 +59,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - `json format` and `json minify` no longer crash, after writing part of the output, on a string or property name
   with an unpaired surrogate escape such as `\ud800`. They report it and exit with 1, as `json query` does, and write
   nothing.
+- On Linux and macOS, the temporary file that `-o` and `replace --apply` write before renaming it over the original
+  now has the original file's permissions from the start. It used to be created with the default ones (readable by
+  every user under the usual umask) and changed only just before the rename, so the new content of a file that only
+  its owner may read was briefly readable by others, or for good if the run was killed in between.
 
 ## [1.2.0] - 2026-12-17
 

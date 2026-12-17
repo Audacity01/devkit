@@ -1,0 +1,12 @@
+Description:
+  Set existing keys in JSON files from environment variables named after them, such as ConnectionStrings__Default or
+  Logging.LogLevel.Default (no key is added, and values are never printed)
+
+Usage:
+  devkit config substitute [options]
+
+Options:
+  --files <globs> (REQUIRED)  Files to substitute into: paths or globs separated by commas or new lines, such as
+                              'appsettings.json,config/**/*.json', relative to the current directory (repeatable)
+  --dry-run                   List the keys that would be substituted, and change no file
+  -?, -h, --help              Show help and usage information

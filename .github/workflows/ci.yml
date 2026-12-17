@@ -175,4 +175,20 @@ jobs:
           grep -qF "A duplicate key 'key' was found" duplicate.txt
           ./publish/devkit time 1797224400 --tz 'India Standard Time' --json \
             | grep -qF '"time": "2026-12-14T10:30:00+05:30"'
+          # config substitute: a name with dots passes through bash, values never reach the output, comments stay.
+          mkdir deploy
+          printf '{\n  // set at deploy time\n  "ConnectionStrings": {"Default": "dev",},\n  "Logging": {"LogLevel": {"Default": "Information"}},\n  "Port": 1\n}\n' \
+            > deploy/appsettings.json
+          env 'Logging.LogLevel.Default=Warning' ConnectionStrings__Default='Server=prod;Password=s3cr3t' Port=9090 \
+            bash -c './publish/devkit config substitute --files "deploy/*.json"' > substitute.txt 2>&1
+          cat substitute.txt
+          if grep -qF 's3cr3t' substitute.txt; then echo '::error::A value reached the output.'; exit 1; fi
+          grep -qxF 'Substituted 3 keys in 1 file.' substitute.txt
+          grep -qxF '  // set at deploy time' deploy/appsettings.json
+          grep -qF '"ConnectionStrings": {"Default": "Server=prod;Password=s3cr3t",},' deploy/appsettings.json
+          grep -qF '"Logging": {"LogLevel": {"Default": "Warning"}},' deploy/appsettings.json
+          grep -qxF '  "Port": 9090' deploy/appsettings.json
+          printf '<configuration/>' > deploy/Web.config
+          ./publish/devkit config substitute --files deploy/Web.config 2> unsupported.txt && exit 1 || test $? -eq 2
+          grep -qF 'https://github.com/Audacity01/devkit/issues/16' unsupported.txt
           ls -l publish/devkit

@@ -6,9 +6,10 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
-One .NET command-line tool, `devkit`, for everyday developer chores: format, validate, query and compare JSON, convert
-CSV and JSON, Base64, file checksums and HMACs, URL encoding and parsing, JWT decoding, UUID generation, Unix time and
-time zone conversion, and a find-and-replace that previews before it writes.
+One .NET command-line tool, `devkit`, for everyday developer chores: substitute environment variables and secrets into
+`appsettings.json` in CI, format, validate, query and compare JSON, convert CSV and JSON, Base64, file checksums and
+HMACs, URL encoding and parsing, JWT decoding, UUID generation, Unix time and time zone conversion, and a
+find-and-replace that previews before it writes.
 
 > **Status:** v1.2.0, maintained. From v1.3.0 the tool is published on nuget.org as
 > [`devkit-cli`](https://www.nuget.org/packages/devkit-cli): `dotnet tool install -g devkit-cli`. v1.2.0 and earlier
@@ -22,6 +23,10 @@ time zone conversion, and a find-and-replace that previews before it writes.
 
 ## What it does
 
+- **`devkit config substitute`**: set existing keys in `appsettings.json` and other JSON files from environment
+  variables such as `ConnectionStrings__Default`, with the rules of the archived `microsoft/variable-substitution`
+  GitHub Action. Comments and formatting stay, no key is added, and values never appear in the output (see
+  [Config substitution](#config-substitution)).
 - **`devkit json`**: pretty-print, minify or validate JSON, pick values out of it with a JSONPath such as
   `$.orders[*].id`, or compare two documents by structure, ignoring formatting and key order. `appsettings.json` and
   other files that .NET reads with comments are read the way .NET reads them, and `validate` reports the duplicate
@@ -128,6 +133,48 @@ Every command follows the same conventions:
   characters. (`base64 encode` and `hash` read any bytes.)
 - **Errors** go to standard error, and **Ctrl+C** cancels.
 - `devkit <command> --help` describes every argument and option.
+
+### Config substitution
+
+`config substitute --files <globs>` sets keys that already exist in JSON and JSONC files from environment variables
+named after them, as the archived
+[`microsoft/variable-substitution`](https://github.com/microsoft/variable-substitution) GitHub Action does for JSON:
+
+```console
+$ cat publish/appsettings.json
+{
+  // Set at deploy time.
+  "ConnectionStrings": { "Default": "Server=localhost;Database=app" },
+  "Port": 8080
+}
+$ export ConnectionStrings__Default='Server=db.example.com;Database=app;Password=...' Port=9090
+$ devkit config substitute --files 'publish/*.json'
+publish/appsettings.json
+  ConnectionStrings.Default (from ConnectionStrings__Default)
+  Port
+Substituted 2 keys in 1 file.
+$ cat publish/appsettings.json
+{
+  // Set at deploy time.
+  "ConnectionStrings": { "Default": "Server=db.example.com;Database=app;Password=..." },
+  "Port": 9090
+}
+```
+
+- **Names:** keys separated by `.` (as in the action), `__` (as .NET names environment variables) or `:`, matched
+  case-sensitively; array items are numbered keys, as in `Features.0.Enabled`. Only existing keys change, and a value
+  keeps the type it has in the file: `Port` stays a number.
+- **Files:** `--files` takes paths and globs (`*`, `?`, `**`, `[...]`) separated by commas, like the action's `files`
+  input. Every file is read and substituted before any is written, so an invalid file, a missing one or a pattern that
+  matches nothing leaves all of them unchanged; `--dry-run` lists what would change. XML and YAML files are refused
+  (exit code 2) with a link to the issue that tracks them.
+- **Kept:** comments, whitespace, key order, trailing commas, line endings, byte-order mark and encoding. Only the
+  replaced values change.
+- **Never printed:** values. The output lists files and key names, also on errors, and a test checks every failure
+  path for leaks. The action, by contrast, logs each value it writes.
+
+[docs/config-substitute.md](docs/config-substitute.md) has the full rules, CI snippets for GitHub Actions, Azure
+Pipelines and GitLab, the type table and every difference from the action.
 
 ### JSON
 
@@ -751,9 +798,9 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, including a duplicate key in an `appsettings.json`; `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
-| 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath, missing or malformed `hash hmac` key |
-| 3 | I/O error: a file or directory could not be read or written |
+| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, including a duplicate key in an `appsettings.json`; `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`; `config substitute` when no key matches a variable), documents that differ (`json diff`), two variables for one key with different values (`config substitute`) or a regex timeout |
+| 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath, missing or malformed `hash hmac` key, an XML or YAML file or a directory given to `config substitute --files` |
+| 3 | I/O error: a file or directory could not be read or written, or a `config substitute --files` pattern matches no file |
 | 130 | Cancelled with Ctrl+C |
 
 ## Architecture
@@ -762,11 +809,11 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 flowchart LR
     shell(["shell or script"]) -- "arguments, stdin" --> parse
     subgraph cli ["DevKit.Cli (the devkit executable)"]
-        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>json, csv, base64, hash, url, jwt, uuid, time, replace"]
+        parse["System.CommandLine:<br/>parsing, help, validation"] --> commands["Commands:<br/>config, json, csv, base64, hash, url, jwt, uuid, time, replace"]
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, JsonPath, JsonDiff,<br/>Jsonc, JsoncFormatter, JsonConfigurationFile,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
+        services["JsonSubstitution, SubstitutionVariables,<br/>JsonTools, JsonPath, JsonDiff,<br/>Jsonc, JsoncFormatter, JsonConfigurationFile,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, PathGlob, GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -820,6 +867,14 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   which randomized tests check. The configuration rules apply to `appsettings*.json` only: JSONC is a syntax, and a
   `*.jsonc` file for another tool need not follow .NET's key rules. `JsonConfigurationFile` lives in `DevKit.Core` so
   that later config commands reuse it.
+- **Config substitution as a splice, not a rewrite.** `config substitute` keeps the rules of
+  `microsoft/variable-substitution`, which thousands of repositories still use, and ports its JSON tests, but it does
+  not parse the file into objects and serialize them again, which is how the action loses every comment. It walks the
+  document with `Utf8JsonReader`, records the byte range of each value to replace, and splices the new values in, so
+  everything else keeps its bytes. All files are planned in memory before the first write, so a bad file in a glob
+  cannot leave a deployment half configured. Values come from the process environment and may be secrets, so they
+  appear in no message: errors name variables and keys, and a value with an unpaired surrogate is refused rather than
+  written as `U+FFFD`, which `Utf8JsonWriter` would do without a word.
 - **Time zones without ICU.** The tool runs with invariant globalization, which keeps behaviour independent of the
   machine's culture and lets the Linux binaries run without libicu installed. Without ICU, though, .NET cannot
   translate between Windows and IANA time zone IDs, so `TimeZoneInfo` finds only Windows IDs on Windows and only
@@ -842,6 +897,9 @@ dotnet format DevKit.slnx --verify-no-changes                                   
   templates write (`tests/DevKit.Core.Tests/Json/Corpus`, regenerated by the `generate-templates.sh` script there)
   and on hand-written edge cases; see [JSON with comments](#json-with-comments-jsonc). Randomized tests check that
   formatting JSONC keeps every comment, keeps the document and gives the same result the second time.
+- `config substitute` runs the JSON test suite of `microsoft/variable-substitution`, ported to C#
+  (`tests/DevKit.Core.Tests/Config/JsonSubstitutionParityTests.cs`), and a CLI test runs every failure path with a
+  secret in the environment and checks that no part of it reaches standard output or standard error.
 - CLI tests run `devkit` in-process with in-memory standard streams and only write inside temporary directories. Every
   `--help` page is compared with an approved snapshot in `tests/DevKit.Cli.Tests/Snapshots`.
 - Line coverage on Linux when this was written: 99.8% for `DevKit.Core` and 97.2% for the CLI. About half of the
@@ -856,9 +914,10 @@ Releases come from [release.yml](.github/workflows/release.yml) when a `vX.Y.Z` 
 
 ## Configuration
 
-`devkit` reads no configuration files and needs no secrets of its own. The only environment it reads is the variable
-you name with `hash hmac --key-env` and the operating system's time zone, for `devkit time` without `--tz` (on Linux
-and macOS, `TZ` when it is set).
+`devkit` reads no configuration files and needs no secrets of its own. The environment it reads is the variable you
+name with `hash hmac --key-env`, every variable for `config substitute` (whose names it matches with keys; it never
+prints a value), and the operating system's time zone, for `devkit time` without `--tz` (on Linux and macOS, `TZ`
+when it is set).
 
 | Name | Where | Purpose |
 |---|---|---|
@@ -882,6 +941,11 @@ and macOS, `TZ` when it is set).
   repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts for strict
   JSON. It compares property names exactly, also in JSONC files, although .NET configuration treats `Logging` and
   `logging` as one key.
+- `config substitute` handles JSON and JSONC only: XML ([#16](https://github.com/Audacity01/devkit/issues/16)) and
+  YAML ([#17](https://github.com/Audacity01/devkit/issues/17)) are refused. File names that contain a comma cannot be
+  given to `--files`. Every environment variable takes part, as in the action (only CI's own `runner`, `system` and
+  `common` names are left out), so a top-level key that shares a name with a variable such as `Path` changes too.
+  Replaced objects and arrays are written on one line, without the comments that were inside them.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
   links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
 - `base64 encode` writes one line and has no option to wrap it.

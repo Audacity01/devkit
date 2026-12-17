@@ -4,7 +4,7 @@ namespace DevKit.Cli;
 /// Replaces files atomically: new content goes to a temporary file in the same directory, which is then renamed over
 /// the destination. An interrupted run (Ctrl+C, a crash, a full disk) leaves the old file or the new one, never a
 /// truncated mix. A symbolic link is written through to its target, a read-only file is refused as it would be by a
-/// normal write, and on Linux and macOS the file keeps its permission bits.
+/// normal write, and on Linux and macOS the file keeps its permission bits, which the temporary file has from the start.
 /// </summary>
 internal static class AtomicFile
 {
@@ -36,6 +36,30 @@ internal static class AtomicFile
     public static string CreateTempPath(string target) =>
         Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
 
+    /// <summary>
+    /// Creates the temporary file at <paramref name="tempPath"/> for new content of <paramref name="target"/>. On Linux
+    /// and macOS it is created with the mode of the file it will replace (the umask still applies), so content for a
+    /// file that only its owner may read, such as secrets that <c>config substitute</c> writes into a 0600 file, is
+    /// never readable by other users, not even before <see cref="MoveIntoPlace"/> or when the run is killed.
+    /// </summary>
+    public static FileStream CreateTempFile(string target, string tempPath, int bufferSize)
+    {
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+            BufferSize = bufferSize,
+            Options = FileOptions.Asynchronous,
+        };
+        if (!OperatingSystem.IsWindows() && File.Exists(target))
+        {
+            options.UnixCreateMode = File.GetUnixFileMode(target);
+        }
+
+        return new FileStream(tempPath, options);
+    }
+
     /// <summary>Renames <paramref name="tempPath"/> over <paramref name="target"/>, keeping an existing file's mode.</summary>
     public static void MoveIntoPlace(string tempPath, string target)
     {
@@ -54,8 +78,7 @@ internal static class AtomicFile
         var tempPath = CreateTempPath(target);
         try
         {
-            await using (var stream = new FileStream(
-                tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
+            await using (var stream = CreateTempFile(target, tempPath, 4096))
             {
                 await stream.WriteAsync(bytes, cancellationToken);
             }
