@@ -162,16 +162,16 @@ public sealed class ConfigCheckCommandTests
     }
 
     [Fact]
-    public async Task Patterns_that_match_nothing_are_a_usage_error_and_nothing_is_checked()
+    public async Task Patterns_that_match_nothing_fail_with_exit_code_3_and_nothing_is_checked()
     {
         using var temp = new TempDirectory();
         temp.Write("appsettings.json", "{ broken");
 
         var result = await CliHarness.RunInAsync(temp.Root, "config", "check", "appsettings.json", "src/**/*.json", "missing.json");
 
-        result.ExitCode.ShouldBe(2);
+        result.ExitCode.ShouldBe(3);
         result.Stdout.ShouldBeEmpty();
-        result.Stderr.ShouldBe("error: no files match 'src/**/*.json', 'missing.json'.\n");
+        result.Stderr.ShouldBe("error: No file matches 'src/**/*.json'.\nerror: No such file: 'missing.json'.\n");
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public sealed class ConfigCheckCommandTests
     [Theory]
     [InlineData(new[] { "config", "check" }, "Required argument 'patterns' missing for command: 'check'.")]
     [InlineData(new[] { "config", "check", "a.json", "--format", "sarif" }, "Argument 'sarif' not recognized.")]
-    [InlineData(new[] { "config", "check", "" }, "A file pattern cannot be empty.")]
+    [InlineData(new[] { "config", "check", "" }, "a file pattern cannot be empty.")]
     public async Task Bad_arguments_are_usage_errors(string[] args, string error)
     {
         var result = await CliHarness.RunAsync(args);

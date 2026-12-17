@@ -76,6 +76,11 @@ internal static class ConfigCheckCommand
     {
         var run = new Run(request);
         var files = FindFiles(run, cancellationToken);
+        if (files is null)
+        {
+            return ExitCodes.IOError; // a pattern matches no file, as reported
+        }
+
         if (request.EnvLayers)
         {
             AddBaseFiles(run, files);
@@ -122,19 +127,26 @@ internal static class ConfigCheckCommand
     }
 
     /// <summary>
-    /// Resolves every pattern to the files it selects, each file once. A pattern that selects nothing, or a plain path
-    /// to a directory, is a usage error: in CI, it more likely means a wrong path than nothing to check.
+    /// Resolves every pattern to the files it selects, each file once. A pattern that selects nothing is reported, as in
+    /// <c>config substitute</c>, and nothing is checked: in CI, it more likely means a wrong path than nothing to check.
     /// </summary>
-    private static List<CheckedFile> FindFiles(Run run, CancellationToken cancellationToken)
+    /// <returns>The files, or <see langword="null"/> when a pattern matches no file.</returns>
+    private static List<CheckedFile>? FindFiles(Run run, CancellationToken cancellationToken)
     {
         var files = new List<CheckedFile>();
         var seen = new HashSet<string>(s_pathComparer);
-        var unmatched = new List<string>();
-        foreach (var text in run.Request.Patterns)
+        var allMatched = true;
+        foreach (var pattern in run.Request.Patterns)
         {
-            var pattern = PathPattern.Parse(text);
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                throw new UsageException("a file pattern cannot be empty.");
+            }
+
+            var isGlob = PathGlob.IsGlob(pattern);
+            var matches = isGlob ? Walk(run, PathGlob.Parse(pattern, ignoreCase: true), cancellationToken) : PlainPath(run, pattern);
             var found = false;
-            foreach (var file in Resolve(run, pattern, cancellationToken))
+            foreach (var file in matches)
             {
                 found = true;
                 if (seen.Add(file))
@@ -145,46 +157,51 @@ internal static class ConfigCheckCommand
 
             if (!found)
             {
-                unmatched.Add($"'{text}'");
+                run.Error(isGlob ? $"No file matches '{pattern}'." : $"No such file: '{pattern}'.");
+                allMatched = false;
             }
         }
 
-        return unmatched.Count == 0
-            ? files
-            : throw new UsageException($"no files match {string.Join(", ", unmatched)}.");
+        return allMatched ? files : null;
     }
 
-    private static IEnumerable<string> Resolve(Run run, PathPattern pattern, CancellationToken cancellationToken)
+    private static IEnumerable<string> PlainPath(Run run, string pattern)
     {
-        var workingDirectory = run.Request.Console.WorkingDirectory;
-        var path = pattern.BasePath.Length == 0 ? workingDirectory : Path.GetFullPath(pattern.BasePath, workingDirectory);
-        if (pattern.Glob is null)
+        // '\' separates directories on every operating system, as in globs.
+        var relative = pattern.Replace('\\', '/');
+        var path = Path.GetFullPath(Path.Combine(run.Request.Console.WorkingDirectory, relative));
+        if (Directory.Exists(path))
         {
-            if (Directory.Exists(path))
-            {
-                throw new UsageException(
-                    $"'{pattern.Text}' is a directory; to check the files in it, use a glob such as '{pattern.BasePath.TrimEnd('/')}/**/appsettings*.json'.");
-            }
-
-            return File.Exists(path) ? [path] : [];
+            throw new UsageException(
+                $"'{pattern}' is a directory; to check the files in it, use a glob such as '{relative.TrimEnd('/')}/**/appsettings*.json'.");
         }
 
-        if (!Directory.Exists(path))
+        return File.Exists(path) ? [path] : [];
+    }
+
+    /// <summary>
+    /// Finds the files below the glob's base directory that it matches. Letters match regardless of case on every
+    /// operating system, as in <c>replace --include</c>, so a check finds the same files on every CI runner.
+    /// </summary>
+    private static IEnumerable<string> Walk(Run run, PathGlob glob, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(Path.Combine(run.Request.Console.WorkingDirectory, glob.BaseDirectory));
+        if (!Directory.Exists(root))
         {
             return [];
         }
 
-        var gitIgnore = run.Request.GitIgnore ? GitIgnoreFiles.Open(path) : null;
-        return FileWalk.EnumerateFiles(path, ShouldEnter, pattern.IsMatch, gitIgnore, ReportUnreadableGitIgnore, cancellationToken);
+        var gitIgnore = run.Request.GitIgnore ? GitIgnoreFiles.Open(root) : null;
+        return FileWalk.EnumerateFiles(root, ShouldEnter, glob.IsMatch, gitIgnore, ReportUnreadableGitIgnore, cancellationToken);
 
-        // Like replace, never search version-control or build-output directories below the base path.
+        // Like replace, never search version-control or build-output directories below the base directory.
         bool ShouldEnter(string directory) =>
-            !GlobFilter.AlwaysExcludedDirectories.Contains(directory[(directory.LastIndexOf('/') + 1)..]) && pattern.CanMatchBelow(directory);
+            !GlobFilter.AlwaysExcludedDirectories.Contains(directory[(directory.LastIndexOf('/') + 1)..]) && glob.CanMatchBelow(directory);
 
         void ReportUnreadableGitIgnore(string directory, Exception ex)
         {
-            var shown = run.DisplayPath(Path.Combine(path, directory));
-            run.Error($"cannot read {run.DisplayPath(Path.Combine(path, directory, GitIgnoreMatcher.FileName))}, so {shown} was skipped: {ex.Message}");
+            var shown = run.DisplayPath(Path.Combine(root, directory));
+            run.Error($"cannot read {run.DisplayPath(Path.Combine(root, directory, GitIgnoreMatcher.FileName))}, so {shown} was skipped: {ex.Message}");
         }
     }
 

@@ -62,6 +62,7 @@ internal static class CliHarness
             IsInputRedirected = stdin is not null,
             TimeProvider = timeProvider ?? TimeProvider.System,
             GetEnvironmentVariable = name => environment?.GetValueOrDefault(name),
+            GetEnvironmentVariables = () => environment ?? new Dictionary<string, string>(),
             WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory,
         };
     }
