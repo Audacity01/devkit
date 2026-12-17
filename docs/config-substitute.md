@@ -199,7 +199,7 @@ environment and checks that no part of it reaches standard output or standard er
 | Values in the log | Each substituted value is logged (GitHub masks only the values it knows are secrets) | Never logged |
 | Names | `.` only | `.`, `__` and `:` |
 | Numbers | JavaScript's `Number()`: an empty value becomes `0`, `0x10` becomes `16`, `Infinity` becomes `null`, and large integers are rounded | JSON numbers as written; anything else becomes a string |
-| Trailing commas | Parse error | Accepted, as .NET accepts them |
+| Trailing commas | A parse error in a file with comments; a file without comments is read as YAML and, when a key matches, written back as YAML | Accepted, as .NET accepts them |
 | A pattern that matches no file | Logged as an error; the run goes on | Fails the run before any file is written |
 | An invalid file among several | Files before it are already written | No file is written |
 | XML and YAML | Supported | Refused, with exit code 2 ([#16](https://github.com/Audacity01/devkit/issues/16), [#17](https://github.com/Audacity01/devkit/issues/17)) |

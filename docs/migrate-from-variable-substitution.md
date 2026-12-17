@@ -20,7 +20,9 @@ Move to devkit for what neither of them does:
 - **Comments and formatting stay.** The action parses the file and writes it back with its own indentation, without
   the comments. devkit splices the new values into the original text, so only the replaced values change.
 - **JSONC, as .NET reads it.** Comments and trailing commas, which .NET accepts in `appsettings.json`, are read the
-  way .NET reads them; the action fails on a trailing comma.
+  way .NET reads them. The action fails on a trailing comma in a file with comments. A file with a trailing comma
+  and no comments fails its JSON parse and is read as YAML instead: when a key matches, the action writes the file
+  back as YAML, which .NET cannot load, and the step succeeds.
 - **Secret-safe logs.** The action logs each value it writes; GitHub masks only the values it knows are secrets.
   devkit lists files and key names, never values, also in errors.
 - **A check on every pull request.** `devkit config check` finds keys set twice, a misspelt override in
@@ -82,7 +84,8 @@ parity tests are a port of the action's own JSON tests. These differ, and can ch
 |---|---|---|
 | A pattern that matches no file | Logged; the run goes on | The run fails (exit code 3) before any file is written |
 | An invalid file among several | The files before it are already written | No file is written |
-| A number key and an empty or non-numeric variable | JavaScript's `Number()`: empty becomes `0`, `0x10` becomes `16` | Written as a string, such as `""` or `"0x10"` |
+| A trailing comma and no comments | Read as YAML and, when a key matches, written back as YAML | Read as .NET reads it; only the values change |
+| A number key and an empty variable, or one such as `0x10` | JavaScript's `Number()`: empty becomes `0`, `0x10` becomes `16` | Written as a string, such as `""` or `"0x10"` |
 | Very large integers | Rounded to a JavaScript number | Written exactly as given |
 | Globs start from | `GITHUB_WORKSPACE` | The current directory, which is the workspace in a `run` step |
 
