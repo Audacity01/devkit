@@ -3,6 +3,8 @@
   <ItemGroup>
     <!-- Lets Snapshot find the committed snapshot files from the test output directory. -->
     <AssemblyMetadata Include="SnapshotDirectory" Value="$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Snapshots" />
+    <!-- Lets PackageMetadataTests read the tool's project file, its icon and the docs. -->
+    <AssemblyMetadata Include="RepositoryRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,10 +1,17 @@
 # DevKit
 
-One .NET command-line tool for everyday developer chores, installed as `devkit`.
+A cross-platform CLI for config files such as `appsettings.json` in CI pipelines, installed as `devkit`: validate,
+format, query and compare JSON, and find and replace across files, with the same behaviour and exit codes on Windows,
+Linux and macOS runners. Supporting commands cover CSV, Base64, checksums, HMACs, URLs, JWTs, UUIDs and times.
 
 ```bash
-dotnet tool install --global Audacity01.DevKit
+dotnet tool install -g devkit-cli     # a global tool: run devkit
+dnx devkit-cli -- --help              # run without installing (.NET 10 SDK or newer)
+dotnet tool install devkit-cli        # into a local tool manifest: run dotnet devkit
 ```
+
+Up to v1.2.0 this package was published as `Audacity01.DevKit`, which is deprecated. Both install a `devkit` command,
+so run `dotnet tool uninstall -g Audacity01.DevKit` before installing `devkit-cli`.
 
 | Command | What it does |
 |---|---|

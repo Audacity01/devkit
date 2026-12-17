@@ -14,7 +14,9 @@ dotnet format DevKit.slnx   # CI runs this with --verify-no-changes
 
 If you change a command's arguments, options or help text, accept the new help snapshots with
 `DEVKIT_UPDATE_SNAPSHOTS=1 dotnet test --solution DevKit.slnx` and review the diff under
-`tests/DevKit.Cli.Tests/Snapshots/`.
+`tests/DevKit.Cli.Tests/Snapshots/`. The NuGet package icon, `src/DevKit.Cli/icon.png`, is drawn by
+`tests/DevKit.Cli.Tests/PackageIcon.cs` and checked pixel by pixel; after changing the drawing, the same command
+redraws it.
 
 **Commits:** use [Conventional Commits](https://www.conventionalcommits.org/) titles: `feat`, `fix`, `docs`, `test`,
 `refactor`, `build`, `ci` or `chore`, with `!` for a breaking change. Pull requests are squash-merged, so the PR title

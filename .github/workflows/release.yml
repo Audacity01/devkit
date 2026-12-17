@@ -1,9 +1,10 @@
 name: Release
 
 # Runs when a version tag such as v1.0.0 is pushed. It attaches native binaries, the NuGet package and
-# SHA256SUMS to a GitHub release, then pushes the package to nuget.org with NuGet trusted publishing: the job
-# exchanges a GitHub OIDC token for a short-lived API key, so no long-lived key is stored anywhere. The matching
-# policy on nuget.org trusts owner Audacity01, repository devkit and workflow file release.yml.
+# SHA256SUMS to a GitHub release, then pushes the package, devkit-cli (Audacity01.DevKit up to v1.2.0), to nuget.org
+# with NuGet trusted publishing: the job exchanges a GitHub OIDC token for a short-lived API key, so no long-lived
+# key is stored anywhere. The matching policy on nuget.org trusts owner Audacity01, repository devkit and workflow
+# file release.yml.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
@@ -40,12 +41,17 @@ jobs:
           dotnet test --solution DevKit.slnx -c Release --no-build
 
       - name: Pack
-        run: dotnet pack src/DevKit.Cli -c Release --no-build -p:Version="${GITHUB_REF_NAME#v}" -o dist
+        run: |
+          set -euo pipefail
+          dotnet pack src/DevKit.Cli -c Release --no-build -p:Version="${GITHUB_REF_NAME#v}" -o dist
+          # Stop before anything is published if the package ID or version is not the expected one.
+          ls dist
+          test -f "dist/devkit-cli.${GITHUB_REF_NAME#v}.nupkg"
 
       - uses: actions/upload-artifact@v7
         with:
           name: nuget-package
-          path: dist/*.nupkg
+          path: dist/devkit-cli.*.nupkg
           if-no-files-found: error
 
   native:
@@ -123,8 +129,25 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             prerelease=(--prerelease)
           fi
+          # How to install this version; GitHub puts it above the notes it generates from the merged pull requests.
+          sed "s/{version}/${GITHUB_REF_NAME#v}/g" > "$RUNNER_TEMP/install-notes.md" <<'EOF'
+          ## Install
+
+          ```bash
+          dotnet tool install -g devkit-cli --version {version}
+          ```
+
+          The package on nuget.org is `devkit-cli` and the command is `devkit`. To run it once without installing,
+          use `dnx devkit-cli@{version} -- --help` (.NET 10 SDK or newer). Up to v1.2.0 the package was
+          `Audacity01.DevKit`, which is deprecated: if you have it, run `dotnet tool uninstall -g Audacity01.DevKit`
+          first.
+
+          The archives below hold self-contained native binaries; `sha256sum -c SHA256SUMS --ignore-missing` checks
+          them.
+          EOF
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "${prerelease[@]}"
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/install-notes.md" \
+            --generate-notes --verify-tag "${prerelease[@]}"
 
   nuget:
     name: Publish to nuget.org (trusted publishing)
@@ -153,5 +176,5 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: >-
-          dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY"
+          dotnet nuget push "dist/devkit-cli.*.nupkg" --api-key "$NUGET_API_KEY"
           --source https://api.nuget.org/v3/index.json --skip-duplicate
