@@ -53,6 +53,17 @@ project uses [Semantic Versioning](https://semver.org/).
 - Differential tests check the JSONC reading against .NET's own `ConfigurationBuilder().AddJsonFile()` on the 192
   configuration files that `dotnet new` writes for 33 template variants with the .NET 10 and .NET 11 SDKs, and on
   over 120 edge cases; `DEVKIT_JSONC_CORPUS` adds a directory of files of your own.
+- `docs/ci.md` has CI recipes: whole GitHub Actions, Azure Pipelines and GitLab workflows for `config check` and
+  `config substitute`, version pinning, native binaries for runners without .NET, the exit codes, and how to keep
+  secrets out of logs and artifacts. `docs/migrate-from-variable-substitution.md` says when moving from
+  `microsoft/variable-substitution` is worth it (the archived action still works, and
+  `devops-actions/variable-substitution` is a maintained fork), what the step change is and which behaviour changes.
+- `llms.txt` summarises the commands and the CI recipes for coding assistants.
+- A demo GIF at the top of the README, recorded with VHS from `docs/demo/demo.tape`: `docs/demo/render.sh` records it
+  in Docker on any OS, and the "Demo GIF" workflow records it whenever `docs/demo` changes and keeps it as an artifact.
+- Tests check the docs: every devkit command line in a CI snippet parses with the real command tree (a misspelt
+  option included), relative links and their anchors resolve, the NuGet readme and `llms.txt` use absolute links
+  only, the README stays within 150 lines and the GIF under 1 MB.
 
 ### Changed
 
@@ -64,10 +75,16 @@ project uses [Semantic Versioning](https://semver.org/).
 - The package is now published as `devkit-cli`; `Audacity01.DevKit` is deprecated and gets no new versions. The
   command is still `devkit`. Install it with `dotnet tool install -g devkit-cli`, run it without installing with
   `dnx devkit-cli -- <arguments>`, or pin it in a local tool manifest with `dotnet tool install devkit-cli`. Both
-  packages install a `devkit` command, so uninstall `Audacity01.DevKit` first; the README's "Moving from
-  Audacity01.DevKit" section has the commands.
+  packages install a `devkit` command, so uninstall `Audacity01.DevKit` first; the "Moving from Audacity01.DevKit"
+  section of `docs/commands.md` has the commands.
 - The package has an icon, and its description and tags lead with checking config files such as `appsettings.json`
   in CI; the other commands are listed as supporting utilities.
+- The README is a short front door: what devkit is for, the ways to install it, copy-paste CI snippets for GitHub
+  Actions, Azure Pipelines and GitLab, and how devkit compares with `sed -i`, `sha256sum`, `base64 -w0` and
+  `date -d` across Linux, macOS and Windows. The full command reference moved to `docs/commands.md`, and the
+  architecture, design decisions and testing notes to `docs/architecture.md`. The NuGet package readme has the same
+  install table and CI snippets.
+- CI snippets quote paths and globs in double quotes, which bash, PowerShell and cmd.exe all read the same way.
 - CI installs the package it builds and runs it three ways (a tool path, `dnx` and a local tool manifest), and the
   release workflow refuses to publish a package with any other ID. Release notes start with install commands.
 
