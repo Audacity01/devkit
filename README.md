@@ -30,27 +30,11 @@ runners.
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed
 > in the [changelog](CHANGELOG.md). That rework was done with an AI coding assistant.
 
-## Install
-
-The package is `devkit-cli` and the command is `devkit`. The .NET tool needs the
-[.NET 10 SDK](https://dotnet.microsoft.com/download) or newer; the native binaries need nothing.
-
-| Way | How | Best for |
-|---|---|---|
-| Global tool | `dotnet tool install -g devkit-cli`, then `devkit ...` | Your own machine |
-| Without installing | `dnx devkit-cli -- ...` | CI steps and one-off runs |
-| Local tool manifest | `dotnet new tool-manifest` and `dotnet tool install devkit-cli` once; then `dotnet tool restore` and `dotnet devkit ...` | One pinned version per repository |
-| Native binaries | `win-x64`, `linux-x64` and `osx-arm64` archives plus `SHA256SUMS` on each [release](https://github.com/Audacity01/devkit/releases) | Runners and containers without .NET |
-| GitHub Actions | [`Audacity01/appsettings-validate`](https://github.com/Audacity01/appsettings-validate) (check) and [`Audacity01/config-substitution`](https://github.com/Audacity01/config-substitution) (substitute) | `uses:` steps; being published with v1.3.0 |
-
-`dnx` reads options such as `--version` itself, so put `--` before devkit's arguments; `dnx devkit-cli@<version> -- ...`
-pins a version. Coming from `Audacity01.DevKit`? Both packages install a `devkit` command, so uninstall the old one
-first: [Moving from Audacity01.DevKit](docs/commands.md#moving-from-audacity01devkit).
-
 ## Use in CI
 
-Each snippet runs the same command line in bash, PowerShell and cmd. The step fails when the check finds a problem
-(exit code 1), and also when a pattern matches no file (exit code 3), so a wrong path cannot pass as a clean check.
+Each snippet runs devkit with `dnx`, part of the .NET SDK from version 10, and the same command line works in bash,
+PowerShell and cmd. The step fails when the check finds a problem (exit code 1), and also when a pattern matches no
+file (exit code 3), so a wrong path cannot pass as a clean check.
 
 **GitHub Actions** (problems become annotations on the pull request's files):
 
@@ -96,6 +80,23 @@ config-check:
 [docs/ci.md](docs/ci.md) has whole workflows, version pinning, binaries for runners without .NET, the Windows `cmd`
 pitfall and how to keep secrets out of logs and artifacts. Replacing `microsoft/variable-substitution`? See the
 [migration guide](docs/migrate-from-variable-substitution.md).
+
+## Install
+
+The package is `devkit-cli` and the command is `devkit`. The .NET tool needs the
+[.NET 10 SDK](https://dotnet.microsoft.com/download) or newer; the native binaries need nothing.
+
+| Way | How | Best for |
+|---|---|---|
+| Global tool | `dotnet tool install -g devkit-cli`, then `devkit ...` | Your own machine |
+| Without installing | `dnx devkit-cli -- ...` | CI steps and one-off runs |
+| Local tool manifest | `dotnet new tool-manifest` and `dotnet tool install devkit-cli` once; then `dotnet tool restore` and `dotnet devkit ...` | One pinned version per repository |
+| Native binaries | `win-x64`, `linux-x64` and `osx-arm64` archives plus `SHA256SUMS` on each [release](https://github.com/Audacity01/devkit/releases) | Runners and containers without .NET |
+| GitHub Actions | [`Audacity01/appsettings-validate`](https://github.com/Audacity01/appsettings-validate) (check) and [`Audacity01/config-substitution`](https://github.com/Audacity01/config-substitution) (substitute) | `uses:` steps; being published with v1.3.0 |
+
+`dnx` reads options such as `--version` itself, so put `--` before devkit's arguments; `dnx devkit-cli@<version> -- ...`
+pins a version. Coming from `Audacity01.DevKit`? Both packages install a `devkit` command, so uninstall the old one
+first: [Moving from Audacity01.DevKit](docs/commands.md#moving-from-audacity01devkit).
 
 ## Same on every OS
 
