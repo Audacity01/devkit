@@ -191,9 +191,11 @@ internal static class ReplaceCommand
         var binaryFiles = 0;
         var ioErrors = false;
 
-        foreach (var file in EnumerateFiles(root, filter, gitIgnore, ReportUnreadableGitIgnore, cancellationToken))
+        var walk = FileWalk.EnumerateFiles(
+            root, filter.ShouldEnterDirectory, filter.IsMatch, gitIgnore, ReportUnreadableGitIgnore, cancellationToken);
+        foreach (var file in walk)
         {
-            var relative = RelativePath(root, file);
+            var relative = FileWalk.RelativePath(root, file);
             try
             {
                 if (new FileInfo(file).Length > MaxFileBytes)
@@ -254,62 +256,6 @@ internal static class ReplaceCommand
         }
     }
 
-    /// <summary>
-    /// Walks the tree depth-first in ordinal order, pruning excluded and git-ignored directories and not following
-    /// links. A directory whose <c>.gitignore</c> cannot be read is reported and skipped, since its rules are unknown.
-    /// </summary>
-    private static IEnumerable<string> EnumerateFiles(
-        string root,
-        GlobFilter filter,
-        GitIgnoreFiles? gitIgnore,
-        Action<string, Exception> onUnreadableGitIgnore,
-        CancellationToken cancellationToken)
-    {
-        var options = new EnumerationOptions
-        {
-            AttributesToSkip = FileAttributes.ReparsePoint,
-            IgnoreInaccessible = true,
-            RecurseSubdirectories = false,
-        };
-        var pending = new Stack<string>();
-        pending.Push(root);
-        while (pending.Count > 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var directory = pending.Pop();
-            if (gitIgnore is not null)
-            {
-                try
-                {
-                    gitIgnore.AddDirectory(directory);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    onUnreadableGitIgnore(RelativePath(root, directory), ex);
-                    continue;
-                }
-            }
-
-            foreach (var file in Directory.EnumerateFiles(directory, "*", options).Order(StringComparer.Ordinal))
-            {
-                var relative = RelativePath(root, file);
-                if (filter.IsMatch(relative) && (gitIgnore is null || !gitIgnore.IsIgnored(relative, isDirectory: false)))
-                {
-                    yield return file;
-                }
-            }
-
-            foreach (var child in Directory.EnumerateDirectories(directory, "*", options).OrderDescending(StringComparer.Ordinal))
-            {
-                var relative = RelativePath(root, child);
-                if (filter.ShouldEnterDirectory(relative) && (gitIgnore is null || !gitIgnore.IsIgnored(relative, isDirectory: true)))
-                {
-                    pending.Push(child);
-                }
-            }
-        }
-    }
-
     private static DecodedText Decode(byte[] bytes, string source) =>
         TextFileCodec.TryDecode(bytes, out var decoded, out var reason)
             ? decoded
@@ -360,8 +306,6 @@ internal static class ReplaceCommand
 
     private static string Count(long count, string singular, string plural) =>
         $"{count.ToString(CultureInfo.InvariantCulture)} {(count == 1 ? singular : plural)}";
-
-    private static string RelativePath(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 
     private sealed record Request(
         CliConsole Console,
