@@ -15,6 +15,7 @@ so run `dotnet tool uninstall -g Audacity01.DevKit` before installing `devkit-cl
 
 | Command | What it does |
 |---|---|
+| `devkit config check <patterns...>` | Check `appsettings*.json` and other JSON config files as .NET reads them (comments, keys set twice in any spelling and, with `--env-layers`, environment overrides that `appsettings.json` does not have); report file, line and column as text, JSON, GitHub Actions annotations (`--format github`) or Azure Pipelines logging commands (`--format azure-pipelines`). Values are never printed |
 | `devkit json format\|minify\|validate\|query\|diff` | Pretty-print, minify or validate JSON (`format --check` checks the formatting without writing), select values with a JSONPath such as `$.items[*].id`, or compare two documents ignoring formatting and key order; non-ASCII text is kept readable. `appsettings*.json`, `launchSettings.json` and `*.jsonc` (or any file, with `--jsonc`) are read as .NET reads them, comments and trailing commas included, and `validate` reports the duplicate keys that would stop the app from starting |
 | `devkit csv to-json\|from-json\|stats` | Convert between RFC 4180 CSV and JSON; per-column statistics |
 | `devkit base64 encode\|decode` | Streaming Base64 for files of any size, or base64url with `--url` |
@@ -25,6 +26,8 @@ so run `dotnet tool uninstall -g Audacity01.DevKit` before installing `devkit-cl
 | `devkit uuid` | Random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time |
 | `devkit time` | A Unix timestamp (s or ms), an ISO 8601 time or now, in UTC, any IANA or Windows time zone, and relative to now |
 | `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply`; `--gitignore` skips ignored files |
+
+In CI: `dnx devkit-cli@1.3.0 -- config check "**/appsettings*.json" --gitignore --env-layers --format github`.
 
 Every command reads standard input when the input is omitted or `-`, writes standard output unless `-o` is given,
 and exits with 0 (ok), 1 (invalid data, a failed check, no match or documents that differ), 2 (usage error) or 3 (I/O

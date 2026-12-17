@@ -7,6 +7,18 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `config check <patterns...>` checks JSON config files the way .NET reads them and reports every problem with its
+  file, line and column (in characters), naming keys but never printing a value. Patterns are paths or globs relative
+  to the current directory (`*`, `?`, `[...]` and `**` for any depth, case ignored); the search skips `.git`, `bin`,
+  `obj` and `node_modules`, and with `--gitignore` whatever `.gitignore` files exclude. `appsettings*.json` files are
+  checked as `json validate` checks them (JSONC, an object at the top level, no key set twice in any spelling); other
+  files are checked as JSON, or as JSONC for `launchSettings.json`, `*.jsonc` or with `--jsonc`, and for a property
+  name repeated in one object. `--env-layers` also reports each key that an `appsettings.{Environment}.json` sets but
+  the `appsettings.json` beside it does not have (keys compared ignoring case and shown in full, such as
+  `Loging:LogLevel:Default`), except new array items and keys below a `{}`, `[]` or `null` placeholder.
+  `--format text|json|github|azure-pipelines` writes plain lines, one JSON report, GitHub Actions `::error`
+  annotations or Azure Pipelines `##vso[task.logissue]` commands. Exit codes: 0 clean, 1 problems, 2 usage (including
+  a pattern that matches no file), 3 a file that could not be read.
 - JSON with comments (JSONC), read the way .NET reads `appsettings.json`. The `json` commands (`format`, `minify`,
   `validate`, `query` and `diff`) read files named `appsettings*.json`, `launchSettings.json` or `*.jsonc` as JSONC,
   and any input with `--jsonc`: `//` and `/* */` comments and trailing commas are accepted exactly where .NET's JSON
