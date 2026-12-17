@@ -35,9 +35,18 @@ internal sealed class CliConsole
 
     /// <summary>
     /// Gets a function that returns an environment variable's value, or <see langword="null"/> when it is not set.
-    /// Only <c>hash hmac --key-env</c> reads one, the variable the user names.
+    /// <c>hash hmac --key-env</c> reads the variable the user names this way.
     /// </summary>
     public Func<string, string?> GetEnvironmentVariable { get; init; } = Environment.GetEnvironmentVariable;
+
+    /// <summary>
+    /// Gets a function that returns every environment variable, by name. Only <c>config substitute</c> reads them all,
+    /// to match their names with keys in config files; it never prints a value.
+    /// </summary>
+    public Func<IReadOnlyDictionary<string, string>> GetEnvironmentVariables { get; init; } = ReadEnvironmentVariables;
+
+    /// <summary>Gets the directory that relative paths and globs in <c>config substitute --files</c> start from.</summary>
+    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
 
     /// <summary>Creates a console bound to the process's real standard streams.</summary>
     public static CliConsole FromProcess()
@@ -61,6 +70,17 @@ internal sealed class CliConsole
             Error = new StreamWriter(stderr, Utf8NoBom) { AutoFlush = true, NewLine = "\n" },
             IsInputRedirected = Console.IsInputRedirected,
         };
+    }
+
+    private static Dictionary<string, string> ReadEnvironmentVariables()
+    {
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        {
+            variables[(string)entry.Key] = (string?)entry.Value ?? string.Empty;
+        }
+
+        return variables;
     }
 
     /// <summary>Converts the tool's UTF-8 output to the UTF-16 that a Windows console stream expects.</summary>

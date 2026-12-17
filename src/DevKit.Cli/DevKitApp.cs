@@ -16,6 +16,7 @@ internal static class DevKitApp
     {
         var root = new Command("devkit", "Everyday developer utilities: JSON, CSV, Base64, checksums, URLs, JWTs, UUIDs, times and find-and-replace.")
         {
+            ConfigCommands.Create(console),
             JsonCommands.Create(console),
             CsvCommands.Create(console),
             Base64Commands.Create(console),
