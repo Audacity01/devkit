@@ -73,6 +73,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An error about a misspelt `true`, `false` or `null`, such as `"Debug": tru`, no longer prints the rest of the file.
+  .NET's parser quotes everything from the misspelt literal to the end of the input, so `json validate`, `json format`
+  and the other `json` commands, `config substitute` and `config check` could print the values that followed it,
+  connection strings and keys included. The message now quotes only the letters up to the first one that differs from
+  the literal, such as `'tru,'`.
 - `json format` and `json minify` no longer crash, after writing part of the output, on a string or property name
   with an unpaired surrogate escape such as `\ud800`. They report it and exit with 1, as `json query` does, and write
   nothing.

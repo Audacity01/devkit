@@ -28,7 +28,7 @@ public static class ConfigRules
 /// <summary>
 /// One problem in a checked file. It names keys and positions but never holds a value from the file; a syntax error's
 /// message may quote the one character, or the few letters of a misspelt <c>true</c>, <c>false</c> or <c>null</c>, where
-/// parsing stopped, as .NET's own message does.
+/// parsing stopped (.NET's own message for a misspelt literal goes on to the end of the input; that part is left out).
 /// </summary>
 /// <param name="Rule">The rule, one of <see cref="ConfigRules"/>.</param>
 /// <param name="Message">What is wrong, in one sentence or two.</param>

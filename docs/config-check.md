@@ -168,7 +168,8 @@ editors and CI annotations do), not bytes. Errors and notes go to standard error
 stays one JSON document with `--format json`.
 
 **No value is ever printed.** Problems name keys and positions only. A syntax error may quote the one character, or
-the few letters of a misspelt `true`, `false` or `null`, where parsing stopped, as .NET's own message does. The text
+the few letters of a misspelt `true`, `false` or `null`, where parsing stopped. (.NET's own message for a misspelt
+literal quotes everything from it to the end of the file, values included; devkit keeps only those letters.) The text
 of checked files cannot inject commands into a CI log: control characters in key names are written as escapes such as
 `\n`, `##vso[` is broken up, and the `github` and `azure-pipelines` formats escape their properties and messages as
 `@actions/core` and `azure-pipelines-task-lib` do. The test suite runs every format over files with secrets in them and

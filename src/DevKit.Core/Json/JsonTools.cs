@@ -357,6 +357,9 @@ public static class JsonTools
 public sealed record JsonValidationResult(
     bool IsValid, JsonValueKind RootKind, string? Error, long? Line, long? Position, JsonSyntax Syntax = JsonSyntax.Strict)
 {
+    // The literals that the reader names when one is misspelt; see WithoutTextAfterLiteral.
+    private static readonly string[] s_literals = ["true", "false", "null"];
+
     /// <summary>Creates a result for a valid document.</summary>
     public static JsonValidationResult Valid(JsonValueKind rootKind) => new(true, rootKind, null, null, null);
 
@@ -389,21 +392,54 @@ public sealed record JsonValidationResult(
                 : $"invalid {dialect} at line {Line}, position {Position}: {Error}";
     }
 
-    /// <summary>Gets the message of a parser exception, without the position the parser appends to it.</summary>
+    /// <summary>
+    /// Gets the message of a parser exception, without the position the parser appends to it, and without the rest of
+    /// the input that the parser quotes after a misspelt <c>true</c>, <c>false</c> or <c>null</c>.
+    /// </summary>
     internal static string MessageOf(JsonException exception)
     {
         // The reader appends " LineNumber: 0 | BytePositionInLine: 5." (0-based); positions are reported 1-based instead.
+        // It is the last one: the input that a message quotes may hold the same words.
         var message = exception.Message;
-        var suffix = message.IndexOf(" LineNumber:", StringComparison.Ordinal);
+        var suffix = message.LastIndexOf(" LineNumber:", StringComparison.Ordinal);
         if (suffix >= 0)
         {
             message = message[..suffix];
         }
 
         // Advice for the calling code, and talk of the reader's options, which a user of the tool cannot act on.
-        return message
+        return WithoutTextAfterLiteral(message)
             .Replace(" Change the reader options.", string.Empty, StringComparison.Ordinal)
             .Replace(" which is not supported in this mode.", ".", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Shortens "'tru, "Password": "..." }' is an invalid JSON literal. Expected the literal 'true'." to "'tru,' is
+    /// ...": for a misspelt literal, the reader quotes everything from it to the end of the input, which may hold
+    /// secrets, so only the letters that match the literal and the first one that does not (unless it is a space or a
+    /// control character) are kept.
+    /// </summary>
+    private static string WithoutTextAfterLiteral(string message)
+    {
+        foreach (var literal in s_literals)
+        {
+            var tail = $"' is an invalid JSON literal. Expected the literal '{literal}'.";
+            if (message.Length <= tail.Length || message[0] != '\'' || !message.EndsWith(tail, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var quoted = message.AsSpan(1, message.Length - tail.Length - 1);
+            var kept = quoted.CommonPrefixLength(literal);
+            if (kept < quoted.Length && !char.IsWhiteSpace(quoted[kept]) && !char.IsControl(quoted[kept]) && !char.IsSurrogate(quoted[kept]))
+            {
+                kept++;
+            }
+
+            return string.Concat("'", quoted[..kept], tail);
+        }
+
+        return message;
     }
 }
 

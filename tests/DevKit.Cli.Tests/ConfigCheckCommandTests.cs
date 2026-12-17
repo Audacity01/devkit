@@ -342,6 +342,7 @@ public sealed class ConfigCheckCommandTests
         temp.Write("appsettings.json", Base);
         temp.Write("appsettings.Production.json", Production);
         temp.Write("appsettings.Staging.json", "{\"ApiKey\": \"hunter2\", \"Bad\": tru}");
+        temp.Write("appsettings.Testing.json", "{\"Bad\": fals, \"ApiKey\": \"prod-secret-value\"}"); // a value after the error
         temp.Write("secrets.json", "{\"Token\": \"prod-secret-value\", \"Token\": \"other-secret-value\"}");
 
         var result = await CliHarness.RunInAsync(temp.Root, "config", "check", "*.json", "--env-layers", "--format", format);

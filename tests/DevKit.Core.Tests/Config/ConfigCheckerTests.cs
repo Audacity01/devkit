@@ -294,11 +294,13 @@ public sealed class ConfigCheckerTests
             .. Check(Environment, "appsettings.Production.json").Problems, // a duplicate key
             .. Compare(Environment), // a key the base file does not have
             .. Check("""{"Password": "hunter2", "Token": tru}""").Problems, // invalid JSON
+            .. Check("""{"Token": tru, "Password": "hunter2"}""").Problems, // .NET's message quotes the rest of the input
+            .. Check("""{"Token": nul, "Password": "hunter2"}""", "data.json").Problems,
             .. Check("""{"Token": "hunter2", "Token": "env-secret-value"}""", "data.json").Problems, // a repeated name
         ];
 
         problems.Select(problem => problem.Rule).ShouldBe(
-            [ConfigRules.DuplicateKey, ConfigRules.EnvKeyNotInBase, ConfigRules.InvalidJson, ConfigRules.DuplicateKey]);
+            [ConfigRules.DuplicateKey, ConfigRules.EnvKeyNotInBase, ConfigRules.InvalidJson, ConfigRules.InvalidJson, ConfigRules.InvalidJson, ConfigRules.DuplicateKey]);
         foreach (var problem in problems)
         {
             foreach (var secret in secrets)
