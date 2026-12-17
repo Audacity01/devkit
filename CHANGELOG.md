@@ -5,7 +5,28 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- JSON with comments (JSONC), read the way .NET reads `appsettings.json`. The `json` commands (`format`, `minify`,
+  `validate`, `query` and `diff`) read files named `appsettings*.json`, `launchSettings.json` or `*.jsonc` as JSONC,
+  and any input with `--jsonc`: `//` and `/* */` comments and trailing commas are accepted exactly where .NET's JSON
+  configuration provider accepts them, and UTF-16 and UTF-32 text with a byte-order mark is read too. For JSONC,
+  `validate` also reports what stops .NET from loading the file: a top level that is not an object, a key set twice
+  (keys are flattened to names such as `Logging:LogLevel:Default` and compared ignoring case, as .NET does), and a
+  string with an unpaired surrogate escape. It lists every problem with its line and position, prints
+  `valid JSONC (object)` for a good file, and exits with 1 otherwise. `format` keeps the comments, `minify` leaves
+  them out (its output is plain JSON), and trailing commas are dropped. Bytes that are not valid text are still
+  rejected, where .NET would read them as U+FFFD replacement characters.
+- When strict JSON fails only because of comments or trailing commas, the error says so and names `--jsonc`.
+- Differential tests check the JSONC reading against .NET's own `ConfigurationBuilder().AddJsonFile()` on the 192
+  configuration files that `dotnet new` writes for 33 template variants with the .NET 10 and .NET 11 SDKs, and on
+  over 120 edge cases; `DEVKIT_JSONC_CORPUS` adds a directory of files of your own.
+
 ### Changed
+
+- A file named `appsettings*.json`, `launchSettings.json` or `*.jsonc` is now validated as JSONC: `json validate`
+  accepts its comments and trailing commas, and now fails when its top level is not an object or a key is set twice,
+  which it used to accept.
 
 - The package is now published as `devkit-cli`; `Audacity01.DevKit` is deprecated and gets no new versions. The
   command is still `devkit`. Install it with `dotnet tool install -g devkit-cli`, run it without installing with
@@ -16,6 +37,12 @@ project uses [Semantic Versioning](https://semver.org/).
   in CI; the other commands are listed as supporting utilities.
 - CI installs the package it builds and runs it three ways (a tool path, `dnx` and a local tool manifest), and the
   release workflow refuses to publish a package with any other ID. Release notes start with install commands.
+
+### Fixed
+
+- `json format` and `json minify` no longer crash, after writing part of the output, on a string or property name
+  with an unpaired surrogate escape such as `\ud800`. They report it and exit with 1, as `json query` does, and write
+  nothing.
 
 ## [1.2.0] - 2026-12-17
 

@@ -15,7 +15,7 @@ so run `dotnet tool uninstall -g Audacity01.DevKit` before installing `devkit-cl
 
 | Command | What it does |
 |---|---|
-| `devkit json format\|minify\|validate\|query\|diff` | Pretty-print, minify or validate JSON, select values with a JSONPath such as `$.items[*].id`, or compare two documents ignoring formatting and key order; non-ASCII text is kept readable |
+| `devkit json format\|minify\|validate\|query\|diff` | Pretty-print, minify or validate JSON, select values with a JSONPath such as `$.items[*].id`, or compare two documents ignoring formatting and key order; non-ASCII text is kept readable. `appsettings*.json`, `launchSettings.json` and `*.jsonc` (or any file, with `--jsonc`) are read as .NET reads them, comments and trailing commas included, and `validate` reports the duplicate keys that would stop the app from starting |
 | `devkit csv to-json\|from-json\|stats` | Convert between RFC 4180 CSV and JSON; per-column statistics |
 | `devkit base64 encode\|decode` | Streaming Base64 for files of any size, or base64url with `--url` |
 | `devkit hash compute\|verify\|compare` | SHA-256 (and others) checksums in `sha256sum` format |
