@@ -144,6 +144,10 @@ jobs:
       - name: Publish a native binary (trimming and AOT warnings are errors)
         run: dotnet publish src/DevKit.Cli -c Release -r linux-x64 -p:PublishAot=true -o publish
 
+      # Before the smoke test below writes JSON files of its own. A problem shows up as an annotation on the file.
+      - name: Check the repository's JSON files with the binary
+        run: ./publish/devkit config check "**/*.json" --gitignore --format github
+
       - name: Run the binary
         run: |
           set -euo pipefail
@@ -175,4 +179,36 @@ jobs:
           grep -qF "A duplicate key 'key' was found" duplicate.txt
           ./publish/devkit time 1797224400 --tz 'India Standard Time' --json \
             | grep -qF '"time": "2026-12-14T10:30:00+05:30"'
+          printf '{\n  "a": [\n    1\n  ]\n}\n' | ./publish/devkit json format --check | grep -qxF -- '-: formatted'
+          printf '{"a": [1]}\n' | ./publish/devkit json format --check 2> unformatted.txt && exit 1 || test $? -eq 1
+          grep -qxF -- '-: not formatted; first difference at line 1' unformatted.txt
           ls -l publish/devkit
+
+      - name: Run config check on files with problems
+        run: |
+          set -euo pipefail
+          devkit="$PWD/publish/devkit"
+          cfg="$RUNNER_TEMP/config-check"
+          mkdir -p "$cfg/src/Api/bin/Debug"
+          printf '{\n  // comment\n  "Logging": {"LogLevel": {"Default": "Information",},},\n  "ApiKey": "base-secret",\n}\n' \
+            > "$cfg/src/Api/appsettings.json"
+          printf '{\n  "Loging": {"LogLevel": {"Default": "Warning"}},\n  "apikey": "prod-secret",\n  "ApiKey": "other-secret"\n}\n' \
+            > "$cfg/src/Api/appsettings.Production.json"
+          printf '{ broken' > "$cfg/src/Api/bin/Debug/appsettings.json" # build output is never searched
+          cd "$cfg"
+          "$devkit" config check src/Api/appsettings.json | grep -qxF 'Checked 1 file: no problems found.'
+          # The reports go to files: printed here, the annotations would land on this repository's pull requests.
+          for format in github azure-pipelines json; do
+            "$devkit" config check "**/appsettings*.json" --env-layers --format "$format" > "$format.txt" && exit 1 || test $? -eq 1
+          done
+          grep -c '^::error file=src/Api/appsettings.Production.json,' github.txt | grep -qx 2
+          grep -qF 'line=2,col=27,title=devkit config check%3A env-key-not-in-base::The key '"'Loging:LogLevel:Default'"' is not in' github.txt
+          grep -qF 'task.logissue type=error;sourcepath=src/Api/appsettings.Production.json;linenumber=4;columnnumber=3;code=duplicate-key]' azure-pipelines.txt
+          [[ "$("$devkit" json query '$.problems[*].rule' json.txt --raw | paste -sd ' ')" == 'env-key-not-in-base duplicate-key' ]]
+          tail -n 1 github.txt | grep -qxF 'Checked 2 files: 2 problems in 1 file.'
+          if grep -E 'base-secret|prod-secret|other-secret' github.txt azure-pipelines.txt json.txt; then
+            echo "::error::config check printed a value."
+            exit 1
+          fi
+          "$devkit" config check "nothing/**/*.json" 2> usage.txt && exit 1 || test $? -eq 2
+          grep -qxF "error: no files match 'nothing/**/*.json'." usage.txt
