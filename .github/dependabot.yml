@@ -8,6 +8,12 @@ updates:
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # The JSONC differential tests must run .NET's configuration parser on the System.Text.Json that the tool runs
+      # on; a newer major version would replace it in the test process (see Directory.Packages.props). Move it with
+      # the target framework instead.
+      - dependency-name: Microsoft.Extensions.Configuration.Json
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build
       include: scope
