@@ -226,5 +226,14 @@ jobs:
             echo "::error::config check printed a value."
             exit 1
           fi
+          # .NET's message for a misspelt literal quotes the rest of the file; devkit keeps only the misspelt letters.
+          mkdir literal
+          printf '{\n  "Debug": tru,\n  "ApiKey": "after-secret"\n}\n' > literal/appsettings.json
+          "$devkit" config check literal/appsettings.json > literal.txt && exit 1 || test $? -eq 1
+          grep -qxF "literal/appsettings.json:2:15: invalid-json: 'tru,' is an invalid JSON literal. Expected the literal 'true'." literal.txt
+          if grep -F after-secret literal.txt; then
+            echo "::error::config check printed the value after a misspelt literal."
+            exit 1
+          fi
           "$devkit" config check "nothing/**/*.json" 2> unmatched.txt && exit 1 || test $? -eq 3
           grep -qxF "error: No file matches 'nothing/**/*.json'." unmatched.txt
