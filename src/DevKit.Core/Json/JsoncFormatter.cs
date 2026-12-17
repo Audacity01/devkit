@@ -82,10 +82,14 @@ internal sealed class JsoncFormatter
         var start = (int)reader.TokenStartIndex;
         var isLine = json[start + 1] == '/';
         var text = reader.ValueSpan; // without the // or /* */
+        // Only the gap since the previous token or comment is searched, so a long line with many comments is not
+        // scanned again for each one. A comment on a line of its own has a line break in the gap (or is the first thing
+        // in the input), so its indentation is in the gap; a comment that shares a line is never re-indented.
         var gap = json[_previousEnd..start];
-        var sameLine = _started && gap.IndexOfAny((byte)'\n', (byte)'\r') < 0;
-        var lineStart = json[..start].LastIndexOfAny((byte)'\n', (byte)'\r') + 1;
-        _pending.Add(new Comment(text.ToArray(), isLine, sameLine, json[lineStart..start].ToArray()));
+        var lineBreak = gap.LastIndexOfAny((byte)'\n', (byte)'\r');
+        var sameLine = _started && lineBreak < 0;
+        var indentation = sameLine ? [] : gap[(lineBreak + 1)..].ToArray();
+        _pending.Add(new Comment(text.ToArray(), isLine, sameLine, indentation));
 
         _previousEnd = start + 2 + text.Length + (isLine ? 0 : 2);
         _started = true;
@@ -362,6 +366,6 @@ internal sealed class JsoncFormatter
     /// <param name="Text">The comment without its delimiters.</param>
     /// <param name="IsLine">Whether it is a <c>//</c> comment rather than a <c>/* */</c> one.</param>
     /// <param name="SameLine">Whether it starts on the line where the previous token or comment ends.</param>
-    /// <param name="Indentation">What comes before it on its line in the input: blanks, for a comment on a line of its own.</param>
+    /// <param name="Indentation">For a comment on a line of its own, what comes before it on that line in the input: usually blanks.</param>
     private sealed record Comment(byte[] Text, bool IsLine, bool SameLine, byte[] Indentation);
 }
