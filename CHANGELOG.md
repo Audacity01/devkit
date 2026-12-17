@@ -19,6 +19,10 @@ project uses [Semantic Versioning](https://semver.org/).
   trailing commas are dropped. Bytes that are not valid text are still rejected, where .NET would read them as
   U+FFFD replacement characters.
 - When strict JSON fails only because of comments or trailing commas, the error says so and names `--jsonc`.
+- `json format --check` writes nothing: it exits with 0 when the input is already exactly what `json format` would
+  write (with the same `--indent` and `--jsonc`), and otherwise names the first line that differs and exits with 1, so
+  CI can enforce the formatting. Text is compared, not bytes: a UTF-8 byte-order mark, UTF-16 or UTF-32 JSONC input
+  and CRLF line endings do not count. `--check` with `-o` is a usage error.
 - Differential tests check the JSONC reading against .NET's own `ConfigurationBuilder().AddJsonFile()` on the 192
   configuration files that `dotnet new` writes for 33 template variants with the .NET 10 and .NET 11 SDKs, and on
   over 120 edge cases; `DEVKIT_JSONC_CORPUS` adds a directory of files of your own.

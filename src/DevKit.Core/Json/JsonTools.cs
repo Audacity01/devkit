@@ -79,12 +79,47 @@ public static class JsonTools
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
+        CheckOptions(options);
+
+        var json = await JsonText.ReadAsync(input, options.Syntax, cancellationToken).ConfigureAwait(false);
+        var buffer = Format(json, options);
+        await output.WriteAsync(buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Checks, without writing anything, whether <paramref name="input"/> is already exactly what
+    /// <see cref="FormatAsync"/> would write for it with the same <paramref name="options"/>. The text is compared, not
+    /// the bytes: a UTF-8 byte-order mark, the encoding of JSONC input (UTF-16 or UTF-32 with a byte-order mark) and
+    /// whether lines end with CRLF or LF do not count, so a Windows checkout with <c>core.autocrlf</c> gets the same
+    /// answer as a Linux one.
+    /// </summary>
+    /// <exception cref="JsonException">The input is not valid JSON (or JSONC) or not in a valid encoding.</exception>
+    /// <exception cref="FormatException">
+    /// A string or property name has an unpaired surrogate escape such as <c>\uD800</c>, which cannot be written as
+    /// UTF-8 text.
+    /// </exception>
+    public static async Task<JsonFormatCheckResult> CheckFormatAsync(
+        Stream input, JsonFormatOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        CheckOptions(options);
+
+        var json = await JsonText.ReadAsync(input, options.Syntax, cancellationToken).ConfigureAwait(false);
+        var formatted = Format(json, options);
+        return new JsonFormatCheckResult(FirstDifferentLine(json.Span, formatted.WrittenSpan));
+    }
+
+    private static void CheckOptions(JsonFormatOptions options)
+    {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfNegative(options.IndentSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.IndentSize, MaxIndentSize);
+    }
 
-        var json = await JsonText.ReadAsync(input, options.Syntax, cancellationToken).ConfigureAwait(false);
-
+    /// <summary>Formats UTF-8 text without a byte-order mark as <see cref="FormatAsync"/> writes it, final newline included.</summary>
+    private static ArrayBufferWriter<byte> Format(ReadOnlyMemory<byte> json, JsonFormatOptions options)
+    {
         // Parsing first gives every command the same errors, whichever way the document is then written.
         using var document = ParseDocument(json, options.Syntax);
         var buffer = new ArrayBufferWriter<byte>(json.Length + 64);
@@ -107,8 +142,37 @@ public static class JsonTools
         }
 
         buffer.Write(s_newLine);
-        await output.WriteAsync(buffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
-        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        return buffer;
+    }
+
+    /// <summary>
+    /// Gets the 1-based number of the first line that differs between two texts, or <see langword="null"/> when they are
+    /// the same apart from CRLF and LF line endings. A missing or extra final line break counts as a difference on the
+    /// last line the texts share.
+    /// </summary>
+    internal static long? FirstDifferentLine(ReadOnlySpan<byte> actual, ReadOnlySpan<byte> expected)
+    {
+        for (long line = 1; ; line++)
+        {
+            var actualEnd = actual.IndexOf((byte)'\n');
+            var expectedEnd = expected.IndexOf((byte)'\n');
+            var actualLine = TrimCarriageReturn(actualEnd < 0 ? actual : actual[..actualEnd]);
+            var expectedLine = TrimCarriageReturn(expectedEnd < 0 ? expected : expected[..expectedEnd]);
+            if (!actualLine.SequenceEqual(expectedLine) || (actualEnd < 0) != (expectedEnd < 0))
+            {
+                return line;
+            }
+
+            if (actualEnd < 0)
+            {
+                return null;
+            }
+
+            actual = actual[(actualEnd + 1)..];
+            expected = expected[(expectedEnd + 1)..];
+        }
+
+        static ReadOnlySpan<byte> TrimCarriageReturn(ReadOnlySpan<byte> line) => line.EndsWith((byte)'\r') ? line[..^1] : line;
     }
 
     /// <summary>
@@ -341,4 +405,15 @@ public sealed record JsonValidationResult(
             .Replace(" Change the reader options.", string.Empty, StringComparison.Ordinal)
             .Replace(" which is not supported in this mode.", ".", StringComparison.Ordinal);
     }
+}
+
+/// <summary>The outcome of <see cref="JsonTools.CheckFormatAsync"/>.</summary>
+/// <param name="FirstDifferentLine">
+/// The 1-based number of the first line that differs from the formatted text, or <see langword="null"/> when the input
+/// is already formatted.
+/// </param>
+public sealed record JsonFormatCheckResult(long? FirstDifferentLine)
+{
+    /// <summary>Gets a value indicating whether the input is already formatted.</summary>
+    public bool IsFormatted => FirstDifferentLine is null;
 }

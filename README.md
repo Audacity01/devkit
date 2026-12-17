@@ -153,6 +153,19 @@ broken.json: invalid JSON at line 1, position 16: The JSON array contains a trai
 `format` takes `--indent <spaces>` (0 to 16, default 2). `validate` accepts several files and exits with 1 if any is
 invalid.
 
+`format --check` writes nothing. It exits with 0 if the input is already exactly what `format` would write (with the
+same `--indent`), and otherwise names the first line that differs and exits with 1, so CI can enforce the formatting.
+It compares text, so a UTF-8 byte-order mark and CRLF line endings do not count, and a Windows checkout with
+`core.autocrlf` gets the same answer as Linux:
+
+```console
+$ devkit json format user.json -o user.json
+$ devkit json format --check user.json
+user.json: formatted
+$ devkit json minify user.json | devkit json format --check
+-: not formatted; first difference at line 1
+```
+
 #### JSON with comments (JSONC)
 
 .NET reads `appsettings.json` and `launchSettings.json` with comments and trailing commas allowed, so every `json`
@@ -751,7 +764,7 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, including a duplicate key in an `appsettings.json`; `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
+| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, including a duplicate key in an `appsettings.json`; `json format --check` on input that is not formatted; `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
 | 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath, missing or malformed `hash hmac` key |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |

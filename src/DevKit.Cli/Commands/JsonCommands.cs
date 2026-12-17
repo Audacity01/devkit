@@ -37,13 +37,26 @@ internal static class JsonCommands
 
         var jsonc = Symbols.Jsonc(
             "Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments, which the output keeps, and trailing commas");
+        var check = new Option<bool>("--check")
+        {
+            Description = "Write nothing; exit with 1 if the input is not already formatted. "
+                + "A byte-order mark and CRLF line endings are ignored",
+        };
         var command = new Command("format", "Pretty-print JSON (non-ASCII text is kept as-is, not \\u-escaped)")
         {
             input,
             output,
             indent,
             jsonc,
+            check,
         };
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(check) && result.GetValue(output) is not null)
+            {
+                result.AddError("--check only reports, so it cannot be combined with -o/--output.");
+            }
+        });
         CliAction.Set(command, console, (parse, ct) =>
         {
             var inputPath = parse.GetValue(input);
@@ -52,9 +65,42 @@ internal static class JsonCommands
                 IndentSize = parse.GetValue(indent),
                 Syntax = Symbols.SyntaxFor(inputPath, parse.GetValue(jsonc)),
             };
-            return RewriteAsync(console, inputPath, parse.GetValue(output), options, ct);
+            return parse.GetValue(check)
+                ? CheckFormatAsync(console, inputPath, options, ct)
+                : RewriteAsync(console, inputPath, parse.GetValue(output), options, ct);
         });
         return command;
+    }
+
+    /// <summary>
+    /// <c>json format --check</c>: prints <c>formatted</c>, or the first line that differs on standard error with exit
+    /// code 1.
+    /// </summary>
+    private static async Task<int> CheckFormatAsync(
+        CliConsole console, string? input, JsonFormatOptions options, CancellationToken cancellationToken)
+    {
+        JsonFormatCheckResult result;
+        await using (var source = CliIO.OpenInput(input, console))
+        {
+            try
+            {
+                result = await JsonTools.CheckFormatAsync(source, options, cancellationToken);
+            }
+            catch (JsonException ex) when (NeedsDescribing(ex, options.Syntax))
+            {
+                throw Described(ex, options.Syntax);
+            }
+        }
+
+        var name = input ?? CliIO.StdioPath;
+        if (result.IsFormatted)
+        {
+            console.Out.WriteLine($"{name}: formatted");
+            return ExitCodes.Success;
+        }
+
+        console.Error.WriteLine($"{name}: not formatted; first difference at line {result.FirstDifferentLine}");
+        return ExitCodes.Failure;
     }
 
     private static Command Minify(CliConsole console)
