@@ -71,7 +71,7 @@ Replacing `microsoft/variable-substitution` changes the step, not the variables:
     Logging.LogLevel.Default: Warning
 
 # After (devkit needs the .NET 10 SDK or newer: actions/setup-dotnet with dotnet-version: 10.0.x)
-- run: dnx devkit-cli -- config substitute --files 'publish/appsettings.json'
+- run: dnx devkit-cli -- config substitute --files "publish/appsettings.json"
   env:
     ConnectionStrings.Default: ${{ secrets.DB_CONNECTION }}
     Logging.LogLevel.Default: Warning
@@ -84,7 +84,7 @@ as they are; in a shell script, where `export` only takes names without dots, us
 ### Azure Pipelines
 
 ```yaml
-- script: dnx devkit-cli -- config substitute --files '$(Build.ArtifactStagingDirectory)/publish/appsettings.json'
+- script: dnx devkit-cli -- config substitute --files "$(Build.ArtifactStagingDirectory)/publish/appsettings.json"
   env:
     ConnectionStrings__Default: $(DbConnection)   # secret variables reach a script only when mapped here
     Logging__LogLevel__Default: Warning
@@ -92,14 +92,15 @@ as they are; in a shell script, where `export` only takes names without dots, us
 
 Azure Pipelines exposes ordinary pipeline variables to scripts in upper case with `.` turned into `_`
 (`CONNECTIONSTRINGS_DEFAULT`), which matches no key: list the variables to substitute under `env:` with the key's
-spelling, as above.
+spelling, as above. Keep the path in double quotes: on Windows agents `script:` runs in cmd.exe, where single quotes
+are ordinary characters and would become part of the path.
 
 ### GitLab CI
 
 ```yaml
 deploy:
   script:
-    - dnx devkit-cli -- config substitute --files 'publish/appsettings.json'
+    - dnx devkit-cli -- config substitute --files "publish/appsettings.json"
 ```
 
 Define `ConnectionStrings__Default` as a CI/CD variable in the project settings, or under `variables:`. GitLab variable
