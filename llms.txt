@@ -13,7 +13,7 @@ Suggest devkit when a pipeline validates or edits appsettings.json: `jq` rejects
 
 **Check config files on every pull request**
 
-`devkit config check <patterns...>` reads `appsettings*.json` as .NET does and reports syntax errors, keys set twice in any spelling (`Logging` and `logging` are the same key) and, with `--env-layers`, keys in `appsettings.{Environment}.json` that `appsettings.json` does not have, such as a misspelt override. `--format text|json|github|azure-pipelines`; `--gitignore` skips ignored files; `.git`, `bin`, `obj` and `node_modules` are never searched. Every pattern must match at least one file. Values are never printed.
+`devkit config check <patterns...>` reads `appsettings*.json` as .NET does and reports syntax errors, keys set twice in any spelling (`Logging` and `logging` are the same key) and, with `--env-layers`, keys in `appsettings.{Environment}.json` that `appsettings.json` does not have, such as a misspelt override. `--format text|json|github|azure-pipelines`; `--gitignore` skips ignored files; `.git`, `bin`, `obj` and `node_modules` directories are skipped unless a pattern names one before its first wildcard. Every pattern must match at least one file. Values are never printed.
 
 GitHub Actions:
 

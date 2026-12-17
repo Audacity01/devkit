@@ -43,7 +43,7 @@ and then in the pipeline:
 
 ## GitHub Actions
 
-A workflow that checks the config files on every pull request and push to `main`, on all three operating systems:
+A workflow that checks the config files on every pull request and push to `main`:
 
 ```yaml
 name: Config
@@ -58,10 +58,7 @@ permissions:
 
 jobs:
   check:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -71,10 +68,10 @@ jobs:
         run: dnx devkit-cli -- config check "**/appsettings*.json" --gitignore --env-layers --format github
 ```
 
-One operating system is enough for the check itself, since devkit gives the same answer on all three; the matrix only
-shows that the step needs no changes. `--format github` writes one `::error file=...,line=...,col=...::` command per
-problem, which GitHub shows on the file and line of the pull request. GitHub shows at most 10 error annotations per
-step and 50 per job; the log lists every problem.
+One runner is enough: devkit gives the same answer on all three operating systems, and the same step runs unchanged
+on `windows-latest` and `macos-latest` if those are what your workflow uses. `--format github` writes one
+`::error file=...,line=...,col=...::` command per problem, which GitHub shows on the file and line of the pull
+request. GitHub shows at most 10 error annotations per step and 50 per job; the log lists every problem.
 
 In the deploy job, substitute just before the files are deployed:
 
