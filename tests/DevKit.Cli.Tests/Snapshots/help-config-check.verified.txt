@@ -1,0 +1,22 @@
+Description:
+  Check JSON config files as .NET reads them: syntax, duplicate keys and, with --env-layers, environment overrides
+  (exit code 1 if any problem is found; values are never printed)
+
+Usage:
+  devkit config check <patterns>... [options]
+
+Arguments:
+  <patterns>  Files to check: paths, or globs such as '**/appsettings*.json' (quote globs so that the shell leaves them
+              alone). * and ? match within a name, ** matches any number of directories, and case is ignored
+
+Options:
+  --gitignore        Skip files and directories that .gitignore files exclude, as git does; a path without wildcards is
+                     always checked
+  --jsonc            Read every file as JSONC: allow // and /* */ comments and trailing commas. On by default for
+                     appsettings*.json, launchSettings.json and *.jsonc files
+  --env-layers       Also report keys that an appsettings.{Environment}.json sets but the appsettings.json beside it
+                     does not have, such as a misspelt override, which leaves the base value in effect. That
+                     appsettings.json is checked too
+  --format <format>  How to report problems: text, json, github (GitHub Actions annotations) or azure-pipelines (Azure
+                     Pipelines logging commands) [default: text]
+  -?, -h, --help     Show help and usage information

@@ -18,16 +18,21 @@ internal static class CliHarness
     public static Task<CliResult> RunWithInputAsync(string stdin, params string[] args) =>
         RunAsync(args, Encoding.UTF8.GetBytes(stdin));
 
+    /// <summary>Runs <c>devkit</c> as if <paramref name="directory"/> were the current directory.</summary>
+    public static Task<CliResult> RunInAsync(string directory, params string[] args) =>
+        RunAsync(args, stdin: null, workingDirectory: directory);
+
     public static async Task<CliResult> RunAsync(
         string[] args,
         byte[]? stdin,
         CancellationToken? cancellationToken = null,
         TimeProvider? timeProvider = null,
-        IReadOnlyDictionary<string, string>? environment = null)
+        IReadOnlyDictionary<string, string>? environment = null,
+        string? workingDirectory = null)
     {
         var stdout = new MemoryStream();
         var stderr = new StringWriter { NewLine = "\n" };
-        var console = CreateConsole(stdout, stderr, stdin, timeProvider, environment);
+        var console = CreateConsole(stdout, stderr, stdin, timeProvider, environment, workingDirectory);
 
         var exitCode = await DevKitApp.RunAsync(
             args, console, HelpWidth, cancellationToken ?? TestContext.Current.CancellationToken);
@@ -36,14 +41,16 @@ internal static class CliHarness
 
     /// <summary>
     /// Creates a console over in-memory streams; with no arguments, one that reads nothing, discards output, uses
-    /// the system clock and sees no environment variables, so no test depends on the real environment.
+    /// the system clock, sees no environment variables and starts from the process's current directory, so no test
+    /// depends on the real environment.
     /// </summary>
     public static CliConsole CreateConsole(
         MemoryStream? stdout = null,
         TextWriter? stderr = null,
         byte[]? stdin = null,
         TimeProvider? timeProvider = null,
-        IReadOnlyDictionary<string, string>? environment = null)
+        IReadOnlyDictionary<string, string>? environment = null,
+        string? workingDirectory = null)
     {
         stdout ??= new MemoryStream();
         return new CliConsole
@@ -55,6 +62,7 @@ internal static class CliHarness
             IsInputRedirected = stdin is not null,
             TimeProvider = timeProvider ?? TimeProvider.System,
             GetEnvironmentVariable = name => environment?.GetValueOrDefault(name),
+            WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory,
         };
     }
 }

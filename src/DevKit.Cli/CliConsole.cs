@@ -39,6 +39,12 @@ internal sealed class CliConsole
     /// </summary>
     public Func<string, string?> GetEnvironmentVariable { get; init; } = Environment.GetEnvironmentVariable;
 
+    /// <summary>
+    /// Gets the directory that relative paths and globs in <c>config check</c> start from, and that the paths it reports
+    /// are relative to: the process's current directory, or a temporary directory in tests.
+    /// </summary>
+    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
+
     /// <summary>Creates a console bound to the process's real standard streams.</summary>
     public static CliConsole FromProcess()
     {

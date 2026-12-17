@@ -1,0 +1,12 @@
+Description:
+  Work with config files such as appsettings.json in CI
+
+Usage:
+  devkit config [command] [options]
+
+Options:
+  -?, -h, --help  Show help and usage information
+
+Commands:
+  check <patterns>  Check JSON config files as .NET reads them: syntax, duplicate keys and, with --env-layers,
+                    environment overrides (exit code 1 if any problem is found; values are never printed)
