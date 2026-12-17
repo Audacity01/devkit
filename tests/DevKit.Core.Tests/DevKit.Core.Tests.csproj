@@ -4,4 +4,14 @@
     <ProjectReference Include="..\..\src\DevKit.Core\DevKit.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- .NET's JSON configuration provider, the reference the JSONC differential tests compare DevKit.Core with. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets the differential tests find the committed corpus of `dotnet new` template files. -->
+    <AssemblyMetadata Include="JsoncCorpus" Value="$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)Json$([System.IO.Path]::DirectorySeparatorChar)Corpus" />
+  </ItemGroup>
+
 </Project>

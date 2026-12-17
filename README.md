@@ -23,7 +23,9 @@ time zone conversion, and a find-and-replace that previews before it writes.
 ## What it does
 
 - **`devkit json`**: pretty-print, minify or validate JSON, pick values out of it with a JSONPath such as
-  `$.orders[*].id`, or compare two documents by structure, ignoring formatting and key order. Non-ASCII text stays
+  `$.orders[*].id`, or compare two documents by structure, ignoring formatting and key order. `appsettings.json` and
+  other files that .NET reads with comments are read the way .NET reads them, and `validate` reports the duplicate
+  keys that would stop the app from starting (see [JSON with comments](#json-with-comments-jsonc)). Non-ASCII text stays
   readable (`é`, not `\u00e9`).
 - **`devkit csv`**: convert RFC 4180 CSV to JSON and back (quoted commas, escaped quotes, multi-line fields), and
   print per-column statistics.
@@ -145,11 +147,88 @@ $ cat broken.json
 {"tags": ["a", ]}
 $ devkit json validate user.json broken.json
 user.json: valid JSON (object)
-broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end which is not supported in this mode.
+broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end. It is valid JSONC, though: --jsonc allows comments and trailing commas.
 ```
 
 `format` takes `--indent <spaces>` (0 to 16, default 2). `validate` accepts several files and exits with 1 if any is
 invalid.
+
+#### JSON with comments (JSONC)
+
+.NET reads `appsettings.json` and `launchSettings.json` with comments and trailing commas allowed, so every `json`
+command reads files named like them the same way: `appsettings*.json` (such as `appsettings.Development.json`),
+`launchSettings.json` and `*.jsonc`, in any case. For another file, or for standard input, pass `--jsonc`.
+
+```console
+$ cat appsettings.json
+{
+/*
+The following identity settings need to be configured
+before the project can be successfully executed.
+*/
+  "AzureAd": {
+    "Instance": "https://login.microsoftonline.com/",
+    "ClientId": "11111111-1111-1111-11111111111111111",
+  },
+  "AllowedHosts": "*" // any host
+}
+$ cat appsettings.Production.json
+{
+  "Logging": { "LogLevel": { "Default": "Warning" } },
+  "logging": { "loglevel": { "default": "Error" } },
+  "AllowedHosts": "example.com",
+  "AllowedHosts": "contoso.com"
+}
+$ devkit json validate appsettings.json appsettings.Production.json
+appsettings.json: valid JSONC (object)
+appsettings.Production.json: invalid configuration at line 3, position 30: A duplicate key 'logging:loglevel:default' was found; it is already set at line 2 as 'Logging:LogLevel:Default' (keys ignore case).
+appsettings.Production.json: invalid configuration at line 5, position 3: A duplicate key 'AllowedHosts' was found; it is already set at line 4.
+$ echo $?
+1
+$ devkit json format appsettings.json
+{
+  /*
+  The following identity settings need to be configured
+  before the project can be successfully executed.
+  */
+  "AzureAd": {
+    "Instance": "https://login.microsoftonline.com/",
+    "ClientId": "11111111-1111-1111-11111111111111111"
+  },
+  "AllowedHosts": "*" // any host
+}
+$ devkit json minify appsettings.json
+{"AzureAd":{"Instance":"https://login.microsoftonline.com/","ClientId":"11111111-1111-1111-11111111111111111"},"AllowedHosts":"*"}
+```
+
+- **What is accepted** is what .NET's JSON configuration provider (`Microsoft.Extensions.Configuration.Json`) and the
+  SDK's `launchSettings.json` reader accept, because devkit parses with the same `System.Text.Json` options:
+  `//` and `/* */` comments wherever whitespace may go, except between a name and its colon, and one trailing comma
+  at the end of an object or array (`[1,,]` is still an error). The text may be UTF-8, with or without a byte-order
+  mark, or UTF-16 or UTF-32 with one.
+- **For `appsettings*.json`, `validate` reports what stops .NET from loading the file**, not only syntax errors
+  (`invalid configuration` rather than `invalid JSONC`). The top-level value must be an object, and no key may be set
+  twice. .NET flattens the file into keys such as `Logging:LogLevel:Default` (array items become `:0`, `:1` and so
+  on) and compares them ignoring case: objects named `Logging` and `logging` merge, but a value set twice, in any
+  spelling, fails with "A duplicate key '...' was found." So does `{"a:b": 1, "a": {"b": 2}}`, where `a:b` is set
+  twice. .NET stops at the first duplicate; devkit lists them all, each with its line and the line that set the key
+  first. A name or string with an escaped unpaired surrogate such as `\ud800` is reported too, since .NET cannot read
+  it. Each problem is a line on standard error, and the exit code is 1.
+- **Other JSONC files are checked for syntax only:** `launchSettings.json`, `*.jsonc` and anything read with
+  `--jsonc` may have any top-level value and keys that differ only in case, as a `tsconfig`-style file may.
+- **One deliberate difference:** bytes that are not valid UTF-8 (or not valid UTF-16 or UTF-32 after a byte-order
+  mark) are an error. .NET would read them as `�` replacement characters and change the setting without a word.
+- **`format` keeps comments.** A comment at the end of a line stays at the end of that line, after the comma; any
+  other comment gets a line of its own at the indentation of the items around it, and a multi-line block comment
+  moves with it. Trailing commas are removed. `minify` leaves comments out, so its output is plain JSON for tools
+  such as `jq`. `query` and `diff` ignore comments.
+- **Strict JSON that is valid JSONC says so**, as for `broken.json` above, so a file with another name is one
+  `--jsonc` away.
+- **How it is checked:** differential tests load each file through .NET's own `ConfigurationBuilder().AddJsonFile()`
+  and through devkit, and require the same keys and values, or the same error at the same line and position. The
+  files are the 192 configuration files that `dotnet new` writes for 33 template variants with the .NET 10 and .NET
+  11 SDKs, and over 120 edge cases: comments at the end of the file, inside strings and nested, trailing commas,
+  byte-order marks and UTF-16 and UTF-32, and duplicate keys in every spelling, including Unicode case folding.
 
 #### Querying JSON
 
@@ -264,7 +343,7 @@ $ devkit json diff a.json b.json --json
   }
 ]
 $ devkit json diff old.json broken.json
-error: broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end which is not supported in this mode.
+error: broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end. It is valid JSONC, though: --jsonc allows comments and trailing commas.
 ```
 
 - **What counts as equal:** whitespace and the order of an object's members never matter. Array items are compared by
@@ -672,7 +751,7 @@ work tree (the nearest directory with a `.git` entry), and follows gitignore(5):
 | Code | Meaning |
 |---|---|
 | 0 | Success (also: `replace` found no matches) |
-| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
+| 1 | Invalid input data (including a `time` value that is not a valid time), a failed check (`json validate`, including a duplicate key in an `appsettings.json`; `hash verify`, `hash compare`, `hash hmac --verify`), no match (`json query`), documents that differ (`json diff`) or a regex timeout |
 | 2 | Usage error: unknown command, bad option value (including an unknown time zone), empty search text, invalid regular expression or JSONPath, missing or malformed `hash hmac` key |
 | 3 | I/O error: a file or directory could not be read or written |
 | 130 | Cancelled with Ctrl+C |
@@ -687,7 +766,7 @@ flowchart LR
         commands --> io["CliIO and CliAction:<br/>stdin or file input, atomic -o output,<br/>exceptions to exit codes"]
     end
     subgraph core ["DevKit.Core (no console or file-system access)"]
-        services["JsonTools, JsonPath, JsonDiff,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
+        services["JsonTools, JsonPath, JsonDiff,<br/>Jsonc, JsoncFormatter, JsonConfigurationFile,<br/>CsvReader/CsvWriter/CsvConverter,<br/>Base64Codec, Checksum, Hmac, UrlTools, JwtDecoder,<br/>UuidGenerator, TimeConverter, TimeZoneLookup,<br/>TextReplacer, TextFileCodec, GlobFilter, GitIgnoreMatcher"]
     end
     commands -- "Stream, TextReader, TextWriter" --> services
     io -- "stdout, stderr, exit code" --> shell
@@ -730,6 +809,17 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   support, such as filters and slices, is rejected with the column of the problem rather than quietly matching
   nothing. Exit code 1 for no match follows `grep`, so scripts can tell "absent" from "present" without parsing the
   output.
+- **JSONC the way .NET reads it, checked against .NET.** A config check is only useful if it agrees with the app
+  that loads the file, so there is no JSONC library or comment-stripping preprocessor: devkit parses with the same
+  `System.Text.Json` options as .NET's `JsonConfigurationFileParser`, and `JsonConfigurationFile` repeats that
+  parser's walk over the document (keys joined with `:`, compared ignoring case, the same rules for empty objects and
+  arrays) with a reader instead of a `JsonDocument`, so that every key and every problem has a line number. Instead
+  of trusting the reimplementation, differential tests run .NET's own provider beside it on every file. `format`
+  keeps comments with a small token-level formatter rather than `Utf8JsonWriter`, which can only write block comments
+  on lines of their own; for a file without comments, its output is byte for byte what the JSON formatter writes,
+  which randomized tests check. The configuration rules apply to `appsettings*.json` only: JSONC is a syntax, and a
+  `*.jsonc` file for another tool need not follow .NET's key rules. `JsonConfigurationFile` lives in `DevKit.Core` so
+  that later config commands reuse it.
 - **Time zones without ICU.** The tool runs with invariant globalization, which keeps behaviour independent of the
   machine's culture and lets the Linux binaries run without libicu installed. Without ICU, though, .NET cannot
   translate between Windows and IANA time zone IDs, so `TimeZoneInfo` finds only Windows IDs on Windows and only
@@ -740,7 +830,7 @@ the process: arguments, standard streams, files and exit codes. The two test pro
 ## Testing and quality
 
 ```bash
-dotnet test --solution DevKit.slnx -c Release                                    # about 1,750 tests
+dotnet test --solution DevKit.slnx -c Release                                    # about 2,200 tests
 dotnet test --solution DevKit.slnx -c Release --coverlet --coverlet-threshold 85 # with the coverage gate
 dotnet format DevKit.slnx --verify-no-changes                                    # formatting and code style
 ```
@@ -748,6 +838,10 @@ dotnet format DevKit.slnx --verify-no-changes                                   
 - xUnit v3 with Shouldly on Microsoft.Testing.Platform; table-driven cases cover RFC 4180 edge cases, RFC 4648,
   FIPS 180 and RFC 4231 (HMAC) test vectors, git's wildmatch test suite, the RFC 9535 JSONPath examples, Unicode, BOMs
   and UTF-16/32 files.
+- Differential tests compare JSONC reading with .NET's own JSON configuration provider, on the files that `dotnet new`
+  templates write (`tests/DevKit.Core.Tests/Json/Corpus`, regenerated by the `generate-templates.sh` script there)
+  and on hand-written edge cases; see [JSON with comments](#json-with-comments-jsonc). Randomized tests check that
+  formatting JSONC keeps every comment, keeps the document and gives the same result the second time.
 - CLI tests run `devkit` in-process with in-memory standard streams and only write inside temporary directories. Every
   `--help` page is compared with an approved snapshot in `tests/DevKit.Cli.Tests/Snapshots`.
 - Line coverage on Linux when this was written: 99.8% for `DevKit.Core` and 97.2% for the CLI. About half of the
@@ -770,16 +864,24 @@ and macOS, `TZ` when it is set).
 |---|---|---|
 | Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the `devkit-cli` package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
 | `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot, and redraws the package icon after a change to its drawing code. |
+| `DEVKIT_JSONC_CORPUS` | Local test runs | A directory of configuration files (`*.json`, `*.jsonc`) that the differential tests also compare with .NET's own parser. Unset, that test is skipped. |
 
 ## Limitations
 
 - CSV values are always strings (no type inference), the delimiter is a single character and the quote is always `"`.
   Legacy encodings such as Windows-1252 must be converted to UTF-8 first (see the `iconv` example above).
-- JSON input must be UTF-8 and one document; comments and trailing commas are rejected. Large documents are held in
-  memory, by `json query` as well (`json diff` holds both documents). `json query` supports a subset of JSONPath: no
-  filters, slices, selector lists or functions.
+- JSON input must be UTF-8 and one document; comments and trailing commas are rejected unless the input is read as
+  JSONC, which also reads UTF-16 and UTF-32 with a byte-order mark. Large documents are held in memory, by
+  `json query` as well (`json diff` holds both documents). `json query` supports a subset of JSONPath: no filters,
+  slices, selector lists or functions.
+- `json format` does not keep blank lines, and writes the lines inside a multi-line block comment as they are, apart
+  from moving them with the comment. Its output is always UTF-8.
+- `json validate` checks .NET's configuration rules (duplicate keys, an object at the top level) only in files named
+  `appsettings*.json`; another file that an app loads with `AddJsonFile` is checked as JSONC syntax.
 - `json diff` compares arrays by index; it does not detect items that were moved or inserted. It rejects objects that
-  repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts.
+  repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts for strict
+  JSON. It compares property names exactly, also in JSONC files, although .NET configuration treats `Logging` and
+  `logging` as one key.
 - `replace` works on UTF-8, UTF-16 and UTF-32 files only (legacy code pages are skipped) and does not follow symbolic
   links. `--gitignore` does not read `.git/info/exclude`, the global excludes file or git's index.
 - `base64 encode` writes one line and has no option to wrap it.

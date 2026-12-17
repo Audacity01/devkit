@@ -9,4 +9,7 @@ Arguments:
 
 Options:
   -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
+  --jsonc              Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas, and
+                       leave both out, so the output is plain JSON. On by default for appsettings*.json,
+                       launchSettings.json and *.jsonc files
   -?, -h, --help       Show help and usage information

@@ -75,6 +75,20 @@ public sealed class JsonToolsTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Format_reports_an_unpaired_surrogate_escape_and_writes_nothing(bool indented)
+    {
+        var output = new MemoryStream();
+
+        var ex = await Should.ThrowAsync<FormatException>(() => JsonTools.FormatAsync(
+            FromText("""{"ok": [1, 2], "\udc00": "x"}"""), output, new JsonFormatOptions { Indented = indented }, Ct));
+
+        ex.Message.ShouldBe("A string has an unpaired surrogate escape such as \\uD800, which is not valid Unicode text.");
+        output.Length.ShouldBe(0);
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(17)]
     public async Task Format_rejects_out_of_range_indent(int indent)
@@ -118,7 +132,7 @@ public sealed class JsonToolsTests
     [Theory]
     [InlineData("", "The input is empty.")]
     [InlineData(" \r\n\t", "The input is empty.")]
-    [InlineData("[1,]", "The JSON array contains a trailing comma at the end which is not supported in this mode.")]
+    [InlineData("[1,]", "The JSON array contains a trailing comma at the end.")]
     public async Task Validate_errors_speak_to_the_user_not_to_the_calling_code(string input, string error)
     {
         var result = await JsonTools.ValidateAsync(FromText(input), Ct);

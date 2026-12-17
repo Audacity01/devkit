@@ -13,4 +13,6 @@ Options:
   -o, --output <file>  Write to this file instead of standard output (replaced only when the command succeeds)
   -r, --raw            Print strings as plain text, without quotes or escapes; other values stay JSON
   --first              Print only the first match
+  --jsonc              Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas. On
+                       by default for appsettings*.json, launchSettings.json and *.jsonc files
   -?, -h, --help       Show help and usage information
