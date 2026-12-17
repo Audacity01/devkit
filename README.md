@@ -769,7 +769,7 @@ and macOS, `TZ` when it is set).
 | Name | Where | Purpose |
 |---|---|---|
 | Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the `devkit-cli` package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
-| `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot. |
+| `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot, and redraws the package icon after a change to its drawing code. |
 
 ## Limitations
 

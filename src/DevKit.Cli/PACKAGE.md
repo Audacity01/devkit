@@ -1,6 +1,8 @@
 # DevKit
 
-One .NET command-line tool for everyday developer chores, installed as `devkit`.
+A cross-platform CLI for config files such as `appsettings.json` in CI pipelines, installed as `devkit`: validate,
+format, query and compare JSON, and find and replace across files, with the same behaviour and exit codes on Windows,
+Linux and macOS runners. Supporting commands cover CSV, Base64, checksums, HMACs, URLs, JWTs, UUIDs and times.
 
 ```bash
 dotnet tool install -g devkit-cli     # a global tool: run devkit

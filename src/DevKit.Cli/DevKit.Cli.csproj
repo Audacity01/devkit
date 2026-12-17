@@ -21,16 +21,19 @@
     <!-- Published as Audacity01.DevKit up to 1.2.0; that ID is deprecated in favour of this one. -->
     <PackageId>devkit-cli</PackageId>
     <Title>DevKit</Title>
-    <Description>One command-line tool for everyday developer chores: format, validate, query (JSONPath) and compare JSON, convert CSV and JSON (RFC 4180), Base64, file checksums, HMACs with webhook signature checks, URL encoding and parsing, JWT decoding, UUID generation (v4 and v7), Unix timestamp and time zone conversion (IANA and Windows IDs on every OS), and a safe find-and-replace across files that is a dry run by default.</Description>
-    <PackageTags>cli;dotnet-tool;json;jsonpath;json-diff;csv;base64;checksum;sha256;hmac;webhook;url;jwt;uuid;guid;unix-time;timestamp;timezone;find-replace;native-aot</PackageTags>
+    <Description>A cross-platform CLI for config files such as appsettings.json in CI pipelines: validate, format, query (JSONPath) and compare JSON, and find and replace across files (a dry run unless --apply is given), with the same behaviour and exit codes on Windows, Linux and macOS runners. Also includes supporting utilities: CSV and JSON conversion (RFC 4180), Base64 and base64url, file checksums, HMACs with webhook signature checks, URL encoding and parsing, JWT decoding, UUID generation (v4 and v7), and Unix timestamp and time zone conversion (IANA and Windows IDs on every OS). Formerly published as Audacity01.DevKit.</Description>
+    <PackageTags>appsettings;variable-substitution;github-actions;azure-devops;jsonc;ci;cross-platform;config;dotnet-tool;cli;json;jsonpath;json-diff;csv;base64;checksum;sha256;hmac;webhook;url;jwt;uuid;guid;unix-time;timestamp;timezone;find-replace;native-aot</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Audacity01/devkit</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageReleaseNotes>https://github.com/Audacity01/devkit/blob/main/CHANGELOG.md</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+    <!-- Drawn by tests/DevKit.Cli.Tests/PackageIcon.cs; DEVKIT_UPDATE_SNAPSHOTS=1 dotnet test redraws it. -->
+    <None Include="icon.png" Pack="true" PackagePath="" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
   </ItemGroup>
 

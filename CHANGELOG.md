@@ -12,6 +12,8 @@ project uses [Semantic Versioning](https://semver.org/).
   `dnx devkit-cli -- <arguments>`, or pin it in a local tool manifest with `dotnet tool install devkit-cli`. Both
   packages install a `devkit` command, so uninstall `Audacity01.DevKit` first; the README's "Moving from
   Audacity01.DevKit" section has the commands.
+- The package has an icon, and its description and tags lead with checking config files such as `appsettings.json`
+  in CI; the other commands are listed as supporting utilities.
 
 ## [1.2.0] - 2026-12-17
 
