@@ -59,6 +59,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - `json format` and `json minify` no longer crash, after writing part of the output, on a string or property name
   with an unpaired surrogate escape such as `\ud800`. They report it and exit with 1, as `json query` does, and write
   nothing.
+- On Linux and macOS, the temporary file that `-o` and `replace --apply` write before renaming it over the original
+  now has the original file's permissions from the start. It used to be created with the default ones (readable by
+  every user under the usual umask) and changed only just before the rename, so the new content of a file that only
+  its owner may read was briefly readable by others, or for good if the run was killed in between.
 
 ## [1.2.0] - 2026-12-17
 

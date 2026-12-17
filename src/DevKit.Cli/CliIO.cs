@@ -115,7 +115,7 @@ internal sealed class OutputTarget : IAsyncDisposable
 
         var target = AtomicFile.PrepareTarget(path!);
         var tempPath = AtomicFile.CreateTempPath(target);
-        var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
+        var stream = AtomicFile.CreateTempFile(target, tempPath, 81920);
         return new OutputTarget(stream, target, tempPath);
     }
 

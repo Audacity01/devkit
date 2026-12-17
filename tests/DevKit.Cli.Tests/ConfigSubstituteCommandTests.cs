@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System.Text;
 
 namespace DevKit.Cli.Tests;
@@ -356,6 +357,23 @@ public sealed class ConfigSubstituteCommandTests
 
         result.ExitCode.ShouldBe(0);
         File.ReadAllBytes(file).ShouldBe([.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes("""{"Port": 9}""")]);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task A_file_only_its_owner_may_read_keeps_that_mode()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows.");
+        using var temp = new TempDirectory();
+        var file = temp.Write("appsettings.json", """{"Db": {"Password": "x"}}""");
+        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        File.SetUnixFileMode(file, OwnerOnly);
+
+        var result = await RunAsync(temp, Variables(("Db__Password", Secret)), "--files", "appsettings.json");
+
+        result.ExitCode.ShouldBe(0);
+        temp.Read("appsettings.json").ShouldBe($$$"""{"Db": {"Password": "{{{Secret}}}"}}""");
+        File.GetUnixFileMode(file).ShouldBe(OwnerOnly);
     }
 
     [Fact]

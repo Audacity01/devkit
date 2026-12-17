@@ -152,7 +152,8 @@ string still binds to an `int` property.
 - A file whose matched values already hold the variables' values is not rewritten.
 - Files are written to a temporary file and renamed over the original, so an interrupted run never leaves a truncated
   file. Read-only files are refused before any file is written, symbolic links are written through, and Linux and macOS
-  permissions are kept.
+  permissions are kept. The temporary file has them from the start, so a file that only its owner may read (mode
+  0600) is never readable by other users, not even for a moment.
 
 ## Which files
 
