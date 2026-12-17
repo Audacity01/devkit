@@ -167,6 +167,21 @@ public sealed class ConfigSubstituteCommandTests
         question.Stdout.ShouldStartWith("config/app.json\n  Port\nDry run:");
     }
 
+    [Theory]
+    [InlineData("config\\app.json")]
+    [InlineData("config\\*.json")]
+    [InlineData("./config/app.json")]
+    public async Task Backslashes_separate_directories_on_every_os(string pattern)
+    {
+        using var temp = new TempDirectory();
+        temp.Write("config/app.json", """{"Port": 1}""");
+
+        var result = await RunAsync(temp, Variables(("Port", "9")), "--files", pattern, "--dry-run");
+
+        result.ExitCode.ShouldBe(0);
+        result.Stdout.ShouldStartWith("config/app.json\n  Port\n");
+    }
+
     [Fact]
     public async Task An_absolute_pattern_outside_the_working_directory_is_shown_with_its_full_path()
     {

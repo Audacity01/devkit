@@ -157,12 +157,12 @@ string still binds to an `int` property.
 ## Which files
 
 - `--files` takes paths and globs separated by commas (as the action's `files` input) or new lines, and may be given
-  more than once. They are relative to the current directory; absolute paths work too. A file that several patterns
-  select is processed once.
+  more than once. They are relative to the current directory; absolute paths work too, and `\` separates directories
+  as `/` does on every operating system. A file that several patterns select is processed once.
 - A pattern with `*` or `?` is a glob, with git's wildmatch rules: `*` and `?` stay within a directory, `**` spans any
   number of directories (`**/appsettings*.json` also finds `./appsettings.json`), and `[...]` matches one character
-  from a set. `\` is read as `/`. Globs ignore case on Windows and macOS, whose file systems do, but not on Linux.
-  Hidden files are found; `.git` directories and links to directories are not searched.
+  from a set. Globs ignore case on Windows and macOS, whose file systems do, but not on Linux. Hidden files are found;
+  `.git` directories and links to directories are not searched.
 - A path that does not exist, or a glob that matches no file, fails the run (exit code 3) before anything is written. A
   directory is a usage error (exit code 2): name the files, or use a glob such as `config/*.json`.
 - The content decides the format, as in the action: any file that parses as JSONC (comments and trailing commas as

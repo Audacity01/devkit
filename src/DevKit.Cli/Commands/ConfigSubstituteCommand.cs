@@ -137,7 +137,8 @@ internal static class ConfigSubstituteCommand
             }
             else
             {
-                var path = Path.GetFullPath(Path.Combine(workingDirectory, pattern));
+                // '\' separates directories on every operating system, as in globs.
+                var path = Path.GetFullPath(Path.Combine(workingDirectory, pattern.Replace('\\', '/')));
                 if (Directory.Exists(path))
                 {
                     throw new UsageException(
