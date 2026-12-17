@@ -21,10 +21,11 @@ runners.
 - **Supporting commands** for pipelines and terminals: `json` (format, validate, query, diff), `csv`, `base64`, `hash`
   (checksums and HMACs), `url`, `jwt decode`, `uuid`, `time` and `replace`. [Command reference](docs/commands.md)
 
-> **Status:** maintained. The latest release, v1.2.0, was published as `Audacity01.DevKit` and predates
-> `config check`, `config substitute` and JSONC. They ship in v1.3.0, the first release published as
-> [`devkit-cli`](https://www.nuget.org/packages/devkit-cli); until then, build from source (see
-> [CONTRIBUTING.md](CONTRIBUTING.md)). Releases are published by CI through NuGet trusted publishing.
+> **Status:** maintained. v1.3.0-rc.1, a pre-release of v1.3.0, is the first version published as
+> [`devkit-cli`](https://www.nuget.org/packages/devkit-cli) and the first with `config check`, `config substitute` and
+> JSONC. NuGet skips pre-releases unless asked, so until v1.3.0 is out, name the version in the commands below
+> (`dnx devkit-cli@1.3.0-rc.1 -- <arguments>`) or add `--prerelease` to `dotnet tool install`. The latest stable
+> release, v1.2.0, was published as `Audacity01.DevKit`. Releases are published by CI through NuGet trusted publishing.
 >
 > **Provenance:** started in March and April 2026 as six separate console apps in this repository (then named
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed

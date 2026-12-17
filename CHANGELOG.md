@@ -5,6 +5,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0-rc.1] - 2026-12-18
+
 ### Added
 
 - `config substitute --files <globs>` sets keys that already exist in JSON and JSONC files, such as
@@ -214,7 +216,8 @@ The six console apps that made up this repository are replaced by one tool, `dev
 
 - The standalone `tools/JsonFormatter`, `tools/CsvConverter`, `tools/Base64Tool` and `tools/TextReplacer` projects.
 
-[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Audacity01/devkit/compare/v1.3.0-rc.1...HEAD
+[1.3.0-rc.1]: https://github.com/Audacity01/devkit/compare/v1.2.0...v1.3.0-rc.1
 [1.2.0]: https://github.com/Audacity01/devkit/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Audacity01/devkit/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Audacity01/devkit/releases/tag/v1.0.0
