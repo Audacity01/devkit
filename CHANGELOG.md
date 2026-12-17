@@ -5,6 +5,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The package is now published as `devkit-cli`; `Audacity01.DevKit` is deprecated and gets no new versions. The
+  command is still `devkit`. Install it with `dotnet tool install -g devkit-cli`, run it without installing with
+  `dnx devkit-cli -- <arguments>`, or pin it in a local tool manifest with `dotnet tool install devkit-cli`. Both
+  packages install a `devkit` command, so uninstall `Audacity01.DevKit` first; the README's "Moving from
+  Audacity01.DevKit" section has the commands.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

@@ -3,8 +3,13 @@
 One .NET command-line tool for everyday developer chores, installed as `devkit`.
 
 ```bash
-dotnet tool install --global Audacity01.DevKit
+dotnet tool install -g devkit-cli     # a global tool: run devkit
+dnx devkit-cli -- --help              # run without installing (.NET 10 SDK or newer)
+dotnet tool install devkit-cli        # into a local tool manifest: run dotnet devkit
 ```
+
+Up to v1.2.0 this package was published as `Audacity01.DevKit`, which is deprecated. Both install a `devkit` command,
+so run `dotnet tool uninstall -g Audacity01.DevKit` before installing `devkit-cli`.
 
 | Command | What it does |
 |---|---|

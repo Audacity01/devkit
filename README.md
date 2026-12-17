@@ -1,8 +1,8 @@
 # DevKit
 
 [![CI](https://github.com/Audacity01/devkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Audacity01/devkit/actions/workflows/ci.yml)
-[![NuGet](https://img.shields.io/nuget/v/Audacity01.DevKit)](https://www.nuget.org/packages/Audacity01.DevKit)
-[![NuGet downloads](https://img.shields.io/nuget/dt/Audacity01.DevKit)](https://www.nuget.org/packages/Audacity01.DevKit)
+[![NuGet](https://img.shields.io/nuget/v/devkit-cli)](https://www.nuget.org/packages/devkit-cli)
+[![NuGet downloads](https://img.shields.io/nuget/dt/devkit-cli)](https://www.nuget.org/packages/devkit-cli)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](global.json)
 
@@ -10,10 +10,11 @@ One .NET command-line tool, `devkit`, for everyday developer chores: format, val
 CSV and JSON, Base64, file checksums and HMACs, URL encoding and parsing, JWT decoding, UUID generation, Unix time and
 time zone conversion, and a find-and-replace that previews before it writes.
 
-> **Status:** v1.2.0, maintained. The tool is on nuget.org as
-> [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit): `dotnet tool install -g Audacity01.DevKit`.
-> CI builds the package on every push, and the release workflow publishes each tagged version to nuget.org through
-> NuGet trusted publishing (no stored API key).
+> **Status:** v1.2.0, maintained. From v1.3.0 the tool is published on nuget.org as
+> [`devkit-cli`](https://www.nuget.org/packages/devkit-cli): `dotnet tool install -g devkit-cli`. v1.2.0 and earlier
+> were published as [`Audacity01.DevKit`](https://www.nuget.org/packages/Audacity01.DevKit), which is deprecated (see
+> [Moving from Audacity01.DevKit](#moving-from-audacity01devkit)). CI builds the package on every push, and the
+> release workflow publishes each tagged version to nuget.org through NuGet trusted publishing (no stored API key).
 >
 > **Provenance:** started in March and April 2026 as six separate console apps in this repository (then named
 > `cli-tools-dotnet`). In December 2026 I consolidated them into one tested tool on .NET 10 and fixed the bugs listed
@@ -43,16 +44,49 @@ time zone conversion, and a find-and-replace that previews before it writes.
 
 ## Quick start
 
-Install `devkit` from [nuget.org](https://www.nuget.org/packages/Audacity01.DevKit) as a .NET global tool. This
-needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) or newer:
+`devkit` is a .NET tool, published on nuget.org as [`devkit-cli`](https://www.nuget.org/packages/devkit-cli). It
+needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) or newer, and the command is `devkit` whichever way you
+install it:
+
+| Way | Install with | Then run |
+|---|---|---|
+| Global tool, for your user | `dotnet tool install -g devkit-cli` | `devkit ...` |
+| Without installing (`dnx` downloads it on first use) | nothing | `dnx devkit-cli -- ...` |
+| Local tool manifest, pinned per repository (CI, teams) | `dotnet tool install devkit-cli` | `dotnet devkit ...` |
 
 ```bash
-dotnet tool install -g Audacity01.DevKit
+dotnet tool install -g devkit-cli
 devkit --help
 ```
 
-`dotnet tool update -g Audacity01.DevKit` upgrades it to the latest release, and
-`dotnet tool uninstall -g Audacity01.DevKit` removes it.
+`dotnet tool update -g devkit-cli` upgrades it to the latest release, and `dotnet tool uninstall -g devkit-cli`
+removes it.
+
+`dnx` reads its own options, such as `--version`, `--help` and `-v`, anywhere on the line, so put `--` after the
+package ID; everything after it goes to `devkit`: `dnx devkit-cli -- uuid --version 7`. Without the `--`, that
+command would look for version 7 of the package. `dnx devkit-cli@<version> -- ...` runs a specific version.
+
+A local tool manifest records the version in the repository, so every clone and every CI job runs the same one:
+
+```bash
+dotnet new tool-manifest          # once per repository; commit the manifest it creates
+dotnet tool install devkit-cli    # adds devkit-cli, at the latest version, to the manifest
+dotnet tool restore               # in a fresh clone or a CI job
+dotnet devkit json validate appsettings.json
+```
+
+### Moving from Audacity01.DevKit
+
+Up to v1.2.0 the package was published as `Audacity01.DevKit`. That ID is deprecated and gets no new versions; the
+command is still `devkit` and works the same. Both packages install a `devkit` command, so remove the old one first:
+
+```bash
+dotnet tool uninstall -g Audacity01.DevKit
+dotnet tool install -g devkit-cli
+```
+
+In a local tool manifest, run `dotnet tool uninstall Audacity01.DevKit` and then `dotnet tool install devkit-cli`, and
+commit the manifest.
 
 ### Native binaries
 
@@ -76,7 +110,7 @@ To install the tool you built instead of the published one:
 
 ```bash
 dotnet pack src/DevKit.Cli -c Release -o artifacts
-dotnet tool install -g --add-source ./artifacts Audacity01.DevKit
+dotnet tool install -g --add-source ./artifacts devkit-cli
 ```
 
 ## Usage
@@ -734,7 +768,7 @@ and macOS, `TZ` when it is set).
 
 | Name | Where | Purpose |
 |---|---|---|
-| Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
+| Trusted publishing policy | nuget.org account settings | Lets `release.yml` push the `devkit-cli` package to nuget.org without a stored API key. The policy trusts owner `Audacity01`, repository `devkit` and workflow file `release.yml`. |
 | `DEVKIT_UPDATE_SNAPSHOTS=1` | Local test runs | Accepts changed `--help` output as the new snapshot. |
 
 ## Limitations
