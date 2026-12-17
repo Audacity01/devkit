@@ -1,6 +1,6 @@
 namespace DevKit.Cli;
 
-/// <summary>Process exit codes; the README documents the same table.</summary>
+/// <summary>Process exit codes; docs/commands.md documents the same table.</summary>
 internal static class ExitCodes
 {
     /// <summary>The command succeeded.</summary>
