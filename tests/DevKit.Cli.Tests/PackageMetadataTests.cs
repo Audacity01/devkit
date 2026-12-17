@@ -139,6 +139,21 @@ public sealed partial class PackageMetadataTests
         OldIdInstall().Matches(text).Select(match => match.Value).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("README.md")]
+    [InlineData("src/DevKit.Cli/PACKAGE.md")]
+    [InlineData("CHANGELOG.md")]
+    [InlineData(".github/workflows/release.yml")]
+    public void The_docs_pass_devkit_arguments_to_dnx_after_a_double_dash(string file)
+    {
+        var text = File.ReadAllText(Path.Combine(s_root, file));
+
+        // dnx reads its own options anywhere on the line: `dnx devkit-cli --version` is a dnx usage error, and
+        // `dnx devkit-cli uuid --version 7` looks for version 7 of the package. Only what follows "--" reaches devkit.
+        text.ShouldContain("dnx devkit-cli");
+        DnxWithoutDoubleDash().Matches(text).Select(match => match.Value).ShouldBeEmpty();
+    }
+
     private static string Property(string name) =>
         s_project.Elements("PropertyGroup").Elements(name).ShouldHaveSingleItem().Value;
 
@@ -160,4 +175,8 @@ public sealed partial class PackageMetadataTests
 
     [GeneratedRegex(@"(tool (install|update|exec|execute)|dnx)[^\n`]*Audacity01\.DevKit", RegexOptions.IgnoreCase)]
     private static partial Regex OldIdInstall();
+
+    // `dnx devkit-cli` or `dnx devkit-cli@<version>` followed by an argument other than "--".
+    [GeneratedRegex(@"dnx devkit-cli(@[^\s`]+)? +(?!--(\s|`|$))[^\s`]+")]
+    private static partial Regex DnxWithoutDoubleDash();
 }
