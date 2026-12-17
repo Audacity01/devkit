@@ -8,7 +8,8 @@ Arguments:
   <inputs>  JSON files to check; omit or use - to read standard input
 
 Options:
-  --jsonc         Check each input as .NET reads appsettings.json: allow // and /* */ comments and trailing commas, and
-                  report what stops .NET loading it, such as a duplicate key (keys ignore case) or a top level that is
-                  not an object. On by default for appsettings*.json, launchSettings.json and *.jsonc files
+  --jsonc         Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas. On by
+                  default for appsettings*.json, launchSettings.json and *.jsonc files. appsettings*.json files are
+                  also checked as .NET loads configuration: the top level must be an object, and no key may be set
+                  twice (keys ignore case)
   -?, -h, --help  Show help and usage information

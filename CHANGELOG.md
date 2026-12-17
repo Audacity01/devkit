@@ -10,13 +10,14 @@ project uses [Semantic Versioning](https://semver.org/).
 - JSON with comments (JSONC), read the way .NET reads `appsettings.json`. The `json` commands (`format`, `minify`,
   `validate`, `query` and `diff`) read files named `appsettings*.json`, `launchSettings.json` or `*.jsonc` as JSONC,
   and any input with `--jsonc`: `//` and `/* */` comments and trailing commas are accepted exactly where .NET's JSON
-  configuration provider accepts them, and UTF-16 and UTF-32 text with a byte-order mark is read too. For JSONC,
-  `validate` also reports what stops .NET from loading the file: a top level that is not an object, a key set twice
-  (keys are flattened to names such as `Logging:LogLevel:Default` and compared ignoring case, as .NET does), and a
-  string with an unpaired surrogate escape. It lists every problem with its line and position, prints
-  `valid JSONC (object)` for a good file, and exits with 1 otherwise. `format` keeps the comments, `minify` leaves
-  them out (its output is plain JSON), and trailing commas are dropped. Bytes that are not valid text are still
-  rejected, where .NET would read them as U+FFFD replacement characters.
+  configuration provider accepts them, and UTF-16 and UTF-32 text with a byte-order mark is read too. For
+  `appsettings*.json` files, `validate` also reports what stops .NET from loading them as configuration: a top level
+  that is not an object, a key set twice (keys are flattened to names such as `Logging:LogLevel:Default` and compared
+  ignoring case, as .NET does), and a string with an unpaired surrogate escape. It lists every problem with its line
+  and position, prints `valid JSONC (object)` for a good file, and exits with 1 otherwise; other JSONC files are
+  checked for syntax only. `format` keeps the comments, `minify` leaves them out (its output is plain JSON), and
+  trailing commas are dropped. Bytes that are not valid text are still rejected, where .NET would read them as
+  U+FFFD replacement characters.
 - When strict JSON fails only because of comments or trailing commas, the error says so and names `--jsonc`.
 - Differential tests check the JSONC reading against .NET's own `ConfigurationBuilder().AddJsonFile()` on the 192
   configuration files that `dotnet new` writes for 33 template variants with the .NET 10 and .NET 11 SDKs, and on
@@ -24,10 +25,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- A file named `appsettings*.json`, `launchSettings.json` or `*.jsonc` is now validated as JSONC: `json validate`
-  accepts its comments and trailing commas, and now fails when its top level is not an object or a key is set twice,
-  which it used to accept.
-
+- `json validate` reads a file named `appsettings*.json`, `launchSettings.json` or `*.jsonc` as JSONC, so it accepts
+  comments and trailing commas there. An `appsettings*.json` file whose top level is not an object, or that sets a
+  key twice, now fails, as it fails to load in .NET; `validate` used to accept it.
+- Parser messages no longer end with "which is not supported in this mode": a trailing comma in strict JSON is
+  "The JSON array contains a trailing comma at the end."
 - The package is now published as `devkit-cli`; `Audacity01.DevKit` is deprecated and gets no new versions. The
   command is still `devkit`. Install it with `dotnet tool install -g devkit-cli`, run it without installing with
   `dnx devkit-cli -- <arguments>`, or pin it in a local tool manifest with `dotnet tool install devkit-cli`. Both

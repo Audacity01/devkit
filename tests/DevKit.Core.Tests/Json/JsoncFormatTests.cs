@@ -77,6 +77,11 @@ public sealed partial class JsoncFormatTests
             "{\n  \"a\": 1 /* x\n   y */\n}\n"
         },
         {
+            // Indented with tabs: lines that start with the comment's own tabs get the new indentation instead.
+            "{\n\t\"a\": {\n\t\t/* one\n\t\t   two\n\n\t  three */\n\t\t\"b\": 1\n\t}\n}",
+            "{\n  \"a\": {\n    /* one\n       two\n\n\t  three */\n    \"b\": 1\n  }\n}\n"
+        },
+        {
             "[ // items\n  1,\n  [2, // two\n  ],\n]",
             "[ // items\n  1,\n  [\n    2 // two\n  ]\n]\n"
         },

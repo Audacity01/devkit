@@ -99,8 +99,51 @@ public sealed class JsoncCommandTests
         result.ExitCode.ShouldBe(1);
         result.Stdout.ShouldBe($"{good}: valid JSONC (object)\n");
         result.Stderr.ShouldBe(
-            $"{bad}: invalid JSONC at line 3, position 28: A duplicate key 'logging:loglevel:default' was found; it is already set at line 2 as 'Logging:LogLevel:Default' (keys ignore case).\n"
-            + $"{bad}: invalid JSONC at line 5, position 3: A duplicate key 'AllowedHosts' was found; it is already set at line 4.\n");
+            $"{bad}: invalid configuration at line 3, position 28: A duplicate key 'logging:loglevel:default' was found; it is already set at line 2 as 'Logging:LogLevel:Default' (keys ignore case).\n"
+            + $"{bad}: invalid configuration at line 5, position 3: A duplicate key 'AllowedHosts' was found; it is already set at line 4.\n");
+    }
+
+    [Theory]
+    [InlineData("tsconfig.jsonc")]
+    [InlineData("Properties/launchSettings.json")]
+    [InlineData("settings.json", "--jsonc")]
+    public async Task Only_appsettings_files_are_checked_as_configuration(string name, string? option = null)
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write(name, "{\"paths\": {\"@App/*\": [\"a\"], \"@app/*\": [\"b\"],}} // keys that differ in case");
+        string[] args = option is null ? ["json", "validate", path] : ["json", "validate", option, path];
+
+        var result = await CliHarness.RunAsync(args);
+
+        result.ExitCode.ShouldBe(0, result.Stderr);
+        result.Stdout.ShouldBe($"{path}: valid JSONC (object)\n");
+    }
+
+    [Fact]
+    public async Task Other_jsonc_files_may_have_any_top_level_value()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write("list.jsonc", "// a list\n[1, 2,]");
+
+        var result = await CliHarness.RunAsync("json", "validate", path);
+
+        result.ExitCode.ShouldBe(0);
+        result.Stdout.ShouldBe($"{path}: valid JSONC (array)\n");
+    }
+
+    [Fact]
+    public async Task Following_the_hint_validates_the_file()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write("config.json", "[1, 2,]");
+
+        var strict = await CliHarness.RunAsync("json", "validate", path);
+        var jsonc = await CliHarness.RunAsync("json", "validate", "--jsonc", path);
+
+        strict.ExitCode.ShouldBe(1);
+        strict.Stderr.ShouldBe($"{path}: invalid JSON at line 1, position 7: The JSON array contains a trailing comma at the end.{JsoncHint}\n");
+        jsonc.ExitCode.ShouldBe(0);
+        jsonc.Stdout.ShouldBe($"{path}: valid JSONC (array)\n");
     }
 
     [Fact]
@@ -115,7 +158,7 @@ public sealed class JsoncCommandTests
         result.ExitCode.ShouldBe(1);
         result.Stdout.ShouldBeEmpty();
         result.Stderr.ShouldBe(
-            $"{array}: invalid JSONC at line 2, position 1: Top-level JSON element must be an object. Instead, 'Array' was found.\n"
+            $"{array}: invalid configuration at line 2, position 1: Top-level JSON element must be an object. Instead, 'Array' was found.\n"
             + $"{broken}: invalid JSONC at line 2, position 17: Expected end of comment, but instead reached end of data.\n");
     }
 

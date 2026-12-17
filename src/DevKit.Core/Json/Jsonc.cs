@@ -51,10 +51,24 @@ public static class Jsonc
         ArgumentNullException.ThrowIfNull(path);
 
         var name = Path.GetFileName(path.AsSpan());
-        return name.EndsWith(".jsonc", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("launchSettings.json", StringComparison.OrdinalIgnoreCase)
-            || (name.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase)
-                && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+        return IsAppSettingsFileName(path)
+            || name.EndsWith(".jsonc", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("launchSettings.json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Gets whether a file is named like the configuration files an ASP.NET Core or worker app loads:
+    /// <c>appsettings.json</c>, <c>appsettings.{Environment}.json</c> or any other name that starts with
+    /// <c>appsettings</c> and ends with <c>.json</c>. Only the file name counts, and case is ignored. Such files are
+    /// worth checking as .NET loads configuration (see <see cref="JsonConfigurationFile"/>), not only as JSONC.
+    /// </summary>
+    public static bool IsAppSettingsFileName(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        var name = Path.GetFileName(path.AsSpan());
+        return name.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
     }
 }
 

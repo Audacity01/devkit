@@ -272,4 +272,13 @@ public sealed class JsonConfigurationFileTests
         new JsonConfigurationProblem(JsonConfigurationProblemKind.InvalidEncoding, "Broken.", null, null).Describe()
             .ShouldBe("invalid JSONC: Broken.");
     }
+
+    [Theory]
+    [InlineData(JsonConfigurationProblemKind.NotAnObject)]
+    [InlineData(JsonConfigurationProblemKind.DuplicateKey)]
+    [InlineData(JsonConfigurationProblemKind.InvalidString)]
+    public void Describe_calls_valid_jsonc_that_dotnet_would_not_load_invalid_configuration(JsonConfigurationProblemKind kind)
+    {
+        new JsonConfigurationProblem(kind, "Wrong.", 2, 3).Describe().ShouldBe("invalid configuration at line 2, position 3: Wrong.");
+    }
 }

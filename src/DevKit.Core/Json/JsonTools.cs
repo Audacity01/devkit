@@ -53,7 +53,7 @@ public static class JsonTools
     // become a few large writes.
     private const int QueryBufferSize = 64 * 1024;
 
-    private const string UnpairedSurrogateMessage =
+    internal const string UnpairedSurrogateMessage =
         "A string has an unpaired surrogate escape such as \\uD800, which is not valid Unicode text.";
 
     private static readonly byte[] s_newLine = [(byte)'\n'];
@@ -88,22 +88,22 @@ public static class JsonTools
         // Parsing first gives every command the same errors, whichever way the document is then written.
         using var document = ParseDocument(json, options.Syntax);
         var buffer = new ArrayBufferWriter<byte>(json.Length + 64);
-        try
+        if (options.Syntax == JsonSyntax.Jsonc && options.Indented)
         {
-            if (options.Syntax == JsonSyntax.Jsonc && options.Indented)
+            JsoncFormatter.WriteIndented(json.Span, buffer, options.IndentSize);
+        }
+        else
+        {
+            using var writer = new Utf8JsonWriter(buffer, CreateWriterOptions(options.Indented, options.IndentSize));
+            try
             {
-                JsoncFormatter.WriteIndented(json.Span, buffer, options.IndentSize);
-            }
-            else
-            {
-                using var writer = new Utf8JsonWriter(buffer, CreateWriterOptions(options.Indented, options.IndentSize));
                 document.WriteTo(writer);
             }
-        }
-        catch (InvalidOperationException ex)
-        {
-            // JsonDocument accepts an escaped lone surrogate such as "\uD800" but cannot turn it into text.
-            throw new FormatException(UnpairedSurrogateMessage, ex);
+            catch (InvalidOperationException ex)
+            {
+                // JsonDocument accepts an escaped lone surrogate such as "\uD800" but cannot turn it into text.
+                throw new FormatException(UnpairedSurrogateMessage, ex);
+            }
         }
 
         buffer.Write(s_newLine);
@@ -186,18 +186,25 @@ public static class JsonTools
     }
 
     /// <summary>Checks whether <paramref name="input"/> holds exactly one valid JSON document.</summary>
-    public static async Task<JsonValidationResult> ValidateAsync(Stream input, CancellationToken cancellationToken = default)
+    public static Task<JsonValidationResult> ValidateAsync(Stream input, CancellationToken cancellationToken = default) =>
+        ValidateAsync(input, JsonSyntax.Strict, cancellationToken);
+
+    /// <summary>
+    /// Checks whether <paramref name="input"/> holds exactly one valid document in the given dialect. This checks the
+    /// syntax only; <see cref="JsonConfigurationFile"/> also checks what .NET requires of a configuration file.
+    /// </summary>
+    public static async Task<JsonValidationResult> ValidateAsync(Stream input, JsonSyntax syntax, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
 
         try
         {
-            using var document = await ParseDocumentAsync(input, cancellationToken).ConfigureAwait(false);
-            return JsonValidationResult.Valid(document.RootElement.ValueKind);
+            using var document = await ParseDocumentAsync(input, syntax, cancellationToken).ConfigureAwait(false);
+            return JsonValidationResult.Valid(document.RootElement.ValueKind) with { Syntax = syntax };
         }
         catch (JsonException ex)
         {
-            return JsonValidationResult.FromException(ex);
+            return JsonValidationResult.FromException(ex, syntax);
         }
     }
 
@@ -276,7 +283,7 @@ public static class JsonTools
     };
 }
 
-/// <summary>The outcome of <see cref="JsonTools.ValidateAsync"/>.</summary>
+/// <summary>The outcome of <see cref="JsonTools.ValidateAsync(Stream, JsonSyntax, CancellationToken)"/>.</summary>
 /// <param name="IsValid">Whether the input is valid JSON.</param>
 /// <param name="RootKind">The kind of the root value when the input is valid.</param>
 /// <param name="Error">A description of the first error when the input is invalid.</param>
@@ -329,7 +336,9 @@ public sealed record JsonValidationResult(
             message = message[..suffix];
         }
 
-        // Advice for the calling code, which a user of the tool cannot act on.
-        return message.Replace(" Change the reader options.", string.Empty, StringComparison.Ordinal);
+        // Advice for the calling code, and talk of the reader's options, which a user of the tool cannot act on.
+        return message
+            .Replace(" Change the reader options.", string.Empty, StringComparison.Ordinal)
+            .Replace(" which is not supported in this mode.", ".", StringComparison.Ordinal);
     }
 }

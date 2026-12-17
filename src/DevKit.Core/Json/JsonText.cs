@@ -115,13 +115,6 @@ internal static class JsonText
         return true;
     }
 
-    /// <summary>Gets the 0-based line and byte position in that line of <paramref name="offset"/>, as the parser counts them.</summary>
-    public static (long Line, long Position) Locate(ReadOnlySpan<byte> json, int offset)
-    {
-        var before = json[..offset];
-        return (before.Count((byte)'\n'), offset - (before.LastIndexOf((byte)'\n') + 1));
-    }
-
     /// <summary>The byte-order marks that select another encoding, in the order <see cref="StreamReader"/> checks them.</summary>
     private static Bom? DetectUnicodeBom(ReadOnlySpan<byte> bytes)
     {
@@ -161,7 +154,7 @@ internal static class JsonText
 
         // Report the position in the UTF-8 text the parser would have seen, as for every other error.
         var valid = Encoding.UTF8.GetBytes(encoding.GetString(bytes[..invalid]));
-        var (line, position) = Locate(valid, valid.Length);
+        var (line, position) = new JsonLineMap(valid).Locate(valid.Length);
         return Throw(
             $"The input is not valid {bom.Name}, which its byte-order mark announces; JSONC text must be valid Unicode.",
             line,
@@ -221,7 +214,7 @@ internal static class JsonText
             offset += consumed;
         }
 
-        var (line, position) = Locate(json, offset);
+        var (line, position) = new JsonLineMap(json).Locate(offset);
         var rule = syntax == JsonSyntax.Jsonc
             ? "JSONC text must be UTF-8, or UTF-16 or UTF-32 with a byte-order mark"
             : "JSON text must be UTF-8";
@@ -232,4 +225,32 @@ internal static class JsonText
         throw new JsonException(message, path: null, line, position);
 
     private sealed record Bom(string Name, int Length, int CodeUnit, bool BigEndian);
+}
+
+/// <summary>
+/// Turns byte offsets in UTF-8 JSON text into the 0-based line and byte position in that line, counted as the parser
+/// counts them in <see cref="JsonException"/>: a line ends at <c>\n</c>, and positions are bytes, not characters.
+/// </summary>
+internal sealed class JsonLineMap
+{
+    private readonly List<int> _lineStarts = [0];
+
+    public JsonLineMap(ReadOnlySpan<byte> json)
+    {
+        var offset = 0;
+        int next;
+        while ((next = json[offset..].IndexOf((byte)'\n')) >= 0)
+        {
+            offset += next + 1;
+            _lineStarts.Add(offset);
+        }
+    }
+
+    /// <summary>Gets the 0-based line and byte position in that line of <paramref name="offset"/>.</summary>
+    public (long Line, long Position) Locate(long offset)
+    {
+        var index = _lineStarts.BinarySearch((int)offset);
+        var line = index >= 0 ? index : ~index - 1;
+        return (line, offset - _lineStarts[line]);
+    }
 }

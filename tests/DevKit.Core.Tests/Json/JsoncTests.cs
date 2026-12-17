@@ -33,10 +33,36 @@ public sealed class JsoncTests
         Jsonc.IsJsoncFileName(path).ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData("appsettings.json", true)]
+    [InlineData("config/AppSettings.Staging.JSON", true)]
+    [InlineData("appsettings-local.json", true)]
+    [InlineData("launchSettings.json", false)]
+    [InlineData("appsettings.jsonc", false)]
+    [InlineData("tsconfig.jsonc", false)]
+    public void Appsettings_file_names_are_the_ones_dotnet_loads_as_configuration(string path, bool expected)
+    {
+        Jsonc.IsAppSettingsFileName(path).ShouldBe(expected);
+    }
+
     [Fact]
     public void Null_file_name_is_rejected()
     {
         Should.Throw<ArgumentNullException>(() => Jsonc.IsJsoncFileName(null!));
+        Should.Throw<ArgumentNullException>(() => Jsonc.IsAppSettingsFileName(null!));
+    }
+
+    [Theory]
+    [InlineData("// a list\n[1, 2,]", "valid JSONC (array)")]
+    [InlineData("{\"a\": 1, \"A\": 2} /* keys may differ in case only */", "valid JSONC (object)")]
+    [InlineData("{\"a\": 1,,}", "invalid JSONC at line 1, position 9: ',' is an invalid start of a property name. Expected a '\"'.")]
+    public async Task Validating_jsonc_checks_the_syntax_only(string json, string description)
+    {
+        var result = await JsonTools.ValidateAsync(FromText(json), JsonSyntax.Jsonc, Ct);
+
+        result.Syntax.ShouldBe(JsonSyntax.Jsonc);
+        result.IsValidJsonc.ShouldBeFalse();
+        result.Describe().ShouldBe(description);
     }
 
     [Fact]
@@ -57,7 +83,7 @@ public sealed class JsoncTests
         var broken = await JsonTools.ValidateAsync(FromText("{\"a\": 1 # c\n}"), Ct);
 
         trailingComma.IsValidJsonc.ShouldBeTrue();
-        trailingComma.Error.ShouldBe("The JSON array contains a trailing comma at the end which is not supported in this mode.");
+        trailingComma.Error.ShouldBe("The JSON array contains a trailing comma at the end.");
         comment.IsValidJsonc.ShouldBeTrue();
         (comment.Line, comment.Position).ShouldBe((1L, 9L));
         broken.IsValidJsonc.ShouldBeFalse();
@@ -72,7 +98,7 @@ public sealed class JsoncTests
         (error.LineNumber, error.BytePositionInLine).ShouldBe((2L, 0L));
         error.InnerException.ShouldBeAssignableTo<JsonException>();
         JsonValidationResult.FromException(error).Describe()
-            .ShouldBe("invalid JSON at line 3, position 1: The JSON object contains a trailing comma at the end which is not supported in this mode.");
+            .ShouldBe("invalid JSON at line 3, position 1: The JSON object contains a trailing comma at the end.");
     }
 
     [Fact]

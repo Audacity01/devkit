@@ -61,7 +61,7 @@ public static class JsonDiff
     /// </summary>
     /// <exception cref="JsonException">The input is not valid JSON or not UTF-8.</exception>
     /// <exception cref="InvalidDataException">
-    /// The input is valid JSON (<see cref="JsonTools.ValidateAsync"/> accepts it) but breaks one of those two rules, so
+    /// The input is valid JSON (<see cref="JsonTools.ValidateAsync(Stream, JsonSyntax, CancellationToken)"/> accepts it) but breaks one of those two rules, so
     /// it cannot be compared; the message says where.
     /// </exception>
     public static Task<JsonDocument> ReadDocumentAsync(Stream input, CancellationToken cancellationToken = default) =>

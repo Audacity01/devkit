@@ -81,8 +81,9 @@ internal static class JsonCommands
             Arity = ArgumentArity.ZeroOrMore,
         };
         var jsonc = Symbols.Jsonc(
-            "Check each input as .NET reads appsettings.json: allow // and /* */ comments and trailing commas, and report "
-            + "what stops .NET loading it, such as a duplicate key (keys ignore case) or a top level that is not an object");
+            "Read JSONC, as .NET reads appsettings.json: allow // and /* */ comments and trailing commas",
+            ". appsettings*.json files are also checked as .NET loads configuration: the top level must be an object, "
+            + "and no key may be set twice (keys ignore case)");
         var command = new Command("validate", "Check that each input is one valid JSON document (exit code 1 if any is not)")
         {
             inputs,
@@ -94,9 +95,10 @@ internal static class JsonCommands
             var exitCode = ExitCodes.Success;
             foreach (var path in paths)
             {
-                if (Symbols.SyntaxFor(path, parse.GetValue(jsonc)) == JsonSyntax.Jsonc)
+                var syntax = Symbols.SyntaxFor(path, parse.GetValue(jsonc));
+                if (syntax == JsonSyntax.Jsonc && !CliIO.IsStdio(path) && Jsonc.IsAppSettingsFileName(path!))
                 {
-                    if (!await ValidateConfigurationAsync(path, console, ct))
+                    if (!await ValidateConfigurationAsync(path!, console, ct))
                     {
                         exitCode = ExitCodes.Failure;
                     }
@@ -107,7 +109,7 @@ internal static class JsonCommands
                 JsonValidationResult result;
                 await using (var stream = CliIO.OpenInput(path, console))
                 {
-                    result = await JsonTools.ValidateAsync(stream, ct);
+                    result = await JsonTools.ValidateAsync(stream, syntax, ct);
                 }
 
                 var line = $"{path ?? CliIO.StdioPath}: {Describe(result)}";
@@ -166,8 +168,14 @@ internal static class JsonCommands
             int matches;
             await using (var source = CliIO.OpenInput(inputPath, console))
             {
-                matches = await ReportingJsonErrorsAsync(
-                    options.Syntax, () => JsonTools.QueryAsync(source, target.Stream, query, options, ct));
+                try
+                {
+                    matches = await JsonTools.QueryAsync(source, target.Stream, query, options, ct);
+                }
+                catch (JsonException ex) when (NeedsDescribing(ex, options.Syntax))
+                {
+                    throw Described(ex, options.Syntax);
+                }
             }
 
             if (matches == 0)
@@ -250,7 +258,7 @@ internal static class JsonCommands
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"{path}: {Describe(JsonValidationResult.FromException(ex, syntax))}", ex);
+            throw Described(ex, syntax, path);
         }
         catch (InvalidDataException ex)
         {
@@ -264,11 +272,14 @@ internal static class JsonCommands
         await using var target = OutputTarget.Open(output, console);
         await using (var source = CliIO.OpenInput(input, console))
         {
-            await ReportingJsonErrorsAsync(options.Syntax, async () =>
+            try
             {
                 await JsonTools.FormatAsync(source, target.Stream, options, cancellationToken);
-                return true;
-            });
+            }
+            catch (JsonException ex) when (NeedsDescribing(ex, options.Syntax))
+            {
+                throw Described(ex, options.Syntax);
+            }
         }
 
         await target.CommitAsync(cancellationToken);
@@ -276,10 +287,11 @@ internal static class JsonCommands
     }
 
     /// <summary>
-    /// Checks one input as .NET reads a configuration file, printing <c>valid JSONC</c> or one line per problem.
+    /// Checks an <c>appsettings*.json</c> file as .NET loads configuration, printing <c>valid JSONC (object)</c> or one
+    /// line per problem.
     /// </summary>
-    /// <returns>Whether the input is valid.</returns>
-    private static async Task<bool> ValidateConfigurationAsync(string? path, CliConsole console, CancellationToken cancellationToken)
+    /// <returns>Whether the file is valid.</returns>
+    private static async Task<bool> ValidateConfigurationAsync(string path, CliConsole console, CancellationToken cancellationToken)
     {
         JsonConfigurationResult result;
         await using (var stream = CliIO.OpenInput(path, console))
@@ -287,35 +299,33 @@ internal static class JsonCommands
             result = await JsonConfigurationFile.ReadAsync(stream, cancellationToken);
         }
 
-        var name = path ?? CliIO.StdioPath;
         if (result.IsValid)
         {
-            console.Out.WriteLine($"{name}: valid JSONC (object)");
+            console.Out.WriteLine($"{path}: valid JSONC (object)");
             return true;
         }
 
         foreach (var problem in result.Problems)
         {
-            console.Error.WriteLine($"{name}: {problem.Describe()}");
+            console.Error.WriteLine($"{path}: {problem.Describe()}");
         }
 
         return false;
     }
 
     /// <summary>
-    /// Runs <paramref name="body"/>, describing a parse error as <see cref="Describe"/> does: an error in JSONC input
-    /// is called invalid JSONC, and JSON that is only invalid because of comments or trailing commas says so.
+    /// Gets whether a parse error needs <see cref="Described"/> rather than the plain "invalid JSON" that
+    /// <see cref="CliAction"/> reports: an error in JSONC input, or JSON that is only invalid because of comments or
+    /// trailing commas.
     /// </summary>
-    private static async Task<T> ReportingJsonErrorsAsync<T>(JsonSyntax syntax, Func<Task<T>> body)
+    private static bool NeedsDescribing(JsonException exception, JsonSyntax syntax) =>
+        syntax == JsonSyntax.Jsonc || exception is JsoncOnlyException;
+
+    /// <summary>Wraps a parse error in the message <see cref="Describe"/> gives it, after the input's path if there is one.</summary>
+    private static InvalidDataException Described(JsonException exception, JsonSyntax syntax, string? path = null)
     {
-        try
-        {
-            return await body();
-        }
-        catch (JsonException ex) when (syntax == JsonSyntax.Jsonc || ex is JsoncOnlyException)
-        {
-            throw new InvalidDataException(Describe(JsonValidationResult.FromException(ex, syntax)), ex);
-        }
+        var description = Describe(JsonValidationResult.FromException(exception, syntax));
+        return new InvalidDataException(path is null ? description : $"{path}: {description}", exception);
     }
 
     /// <summary>Describes a result, pointing to <c>--jsonc</c> when the input is valid JSONC but not JSON.</summary>

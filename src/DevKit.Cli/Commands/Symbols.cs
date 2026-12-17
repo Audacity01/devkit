@@ -26,9 +26,10 @@ internal static class Symbols
     /// .NET's own JSONC files are read that way without it; see <see cref="Jsonc.IsJsoncFileName"/>.
     /// </summary>
     /// <param name="what">What the option does for this command, as a sentence without a final period.</param>
-    public static Option<bool> Jsonc(string what) => new("--jsonc")
+    /// <param name="more">Text to add after the sentence that says when the option is on by default.</param>
+    public static Option<bool> Jsonc(string what, string more = "") => new("--jsonc")
     {
-        Description = $"{what}. On by default for appsettings*.json, launchSettings.json and *.jsonc files",
+        Description = $"{what}. On by default for appsettings*.json, launchSettings.json and *.jsonc files{more}",
     };
 
     /// <summary>Gets the dialect to read <paramref name="path"/> in: JSONC with <c>--jsonc</c> or a JSONC file name, else strict JSON.</summary>

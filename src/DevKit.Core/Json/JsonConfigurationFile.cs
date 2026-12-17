@@ -46,10 +46,17 @@ public sealed record JsonConfigurationEntry(string Key, string? Value, long Line
 public sealed record JsonConfigurationProblem(
     JsonConfigurationProblemKind Kind, string Message, long? Line, long? Position, string? Key = null)
 {
-    /// <summary>Gets a one-line, human-readable description, such as <c>invalid JSONC at line 3, position 5: ...</c>.</summary>
-    public string Describe() => Line is null
-        ? $"invalid JSONC: {Message}"
-        : $"invalid JSONC at line {Line}, position {Position}: {Message}";
+    /// <summary>
+    /// Gets a one-line, human-readable description: <c>invalid JSONC at line 3, position 5: ...</c> for text that is
+    /// not valid JSONC, and <c>invalid configuration at ...</c> for valid JSONC that .NET still would not load.
+    /// </summary>
+    public string Describe()
+    {
+        var what = Kind is JsonConfigurationProblemKind.InvalidJson or JsonConfigurationProblemKind.InvalidEncoding
+            ? "invalid JSONC"
+            : "invalid configuration";
+        return Line is null ? $"{what}: {Message}" : $"{what} at line {Line}, position {Position}: {Message}";
+    }
 }
 
 /// <summary>The configuration a JSON file holds, as <see cref="JsonConfigurationFile.ReadAsync"/> reads it.</summary>
@@ -123,11 +130,12 @@ public static class JsonConfigurationFile
             return Failed(JsonConfigurationProblemKind.InvalidJson, ex);
         }
 
+        var lines = new JsonLineMap(json.Span);
         var reader = new Utf8JsonReader(json.Span, Jsonc.ReaderOptions);
         reader.Read();
         if (rootKind != JsonValueKind.Object)
         {
-            var (line, position) = JsonText.Locate(json.Span, (int)reader.TokenStartIndex);
+            var (line, position) = lines.Locate(reader.TokenStartIndex);
             return new JsonConfigurationResult(
                 [],
                 [new JsonConfigurationProblem(
@@ -137,7 +145,7 @@ public static class JsonConfigurationFile
                     position + 1)]);
         }
 
-        return new Flattener(json.Span).Run(ref reader);
+        return new Flattener(lines).Run(ref reader);
     }
 
     private static JsonConfigurationResult Failed(JsonConfigurationProblemKind kind, JsonException exception) => new(
@@ -150,24 +158,12 @@ public static class JsonConfigurationFile
     /// <c>VisitArrayElement</c> and <c>VisitValue</c>), with a reader instead of a <see cref="JsonDocument"/> so that
     /// every key has a position.
     /// </summary>
-    private sealed class Flattener
+    private sealed class Flattener(JsonLineMap lines)
     {
-        private readonly List<long> _lineStarts = [0];
         private readonly List<JsonConfigurationEntry> _entries = [];
         private readonly Dictionary<string, int> _index = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<JsonConfigurationProblem> _problems = [];
         private readonly Stack<Frame> _frames = new();
-
-        public Flattener(ReadOnlySpan<byte> json)
-        {
-            var offset = 0;
-            int next;
-            while ((next = json[offset..].IndexOf((byte)'\n')) >= 0)
-            {
-                offset += next + 1;
-                _lineStarts.Add(offset);
-            }
-        }
 
         public JsonConfigurationResult Run(ref Utf8JsonReader reader)
         {
@@ -318,9 +314,8 @@ public static class JsonConfigurationFile
 
         private (long Line, long Position) Locate(long offset)
         {
-            var index = _lineStarts.BinarySearch(offset);
-            var line = index >= 0 ? index : ~index - 1;
-            return (line + 1, offset - _lineStarts[line] + 1);
+            var (line, position) = lines.Locate(offset);
+            return (line + 1, position + 1);
         }
     }
 

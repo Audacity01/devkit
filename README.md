@@ -147,7 +147,7 @@ $ cat broken.json
 {"tags": ["a", ]}
 $ devkit json validate user.json broken.json
 user.json: valid JSON (object)
-broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end which is not supported in this mode. It is valid JSONC, though: --jsonc allows comments and trailing commas.
+broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end. It is valid JSONC, though: --jsonc allows comments and trailing commas.
 ```
 
 `format` takes `--indent <spaces>` (0 to 16, default 2). `validate` accepts several files and exits with 1 if any is
@@ -181,8 +181,8 @@ $ cat appsettings.Production.json
 }
 $ devkit json validate appsettings.json appsettings.Production.json
 appsettings.json: valid JSONC (object)
-appsettings.Production.json: invalid JSONC at line 3, position 30: A duplicate key 'logging:loglevel:default' was found; it is already set at line 2 as 'Logging:LogLevel:Default' (keys ignore case).
-appsettings.Production.json: invalid JSONC at line 5, position 3: A duplicate key 'AllowedHosts' was found; it is already set at line 4.
+appsettings.Production.json: invalid configuration at line 3, position 30: A duplicate key 'logging:loglevel:default' was found; it is already set at line 2 as 'Logging:LogLevel:Default' (keys ignore case).
+appsettings.Production.json: invalid configuration at line 5, position 3: A duplicate key 'AllowedHosts' was found; it is already set at line 4.
 $ echo $?
 1
 $ devkit json format appsettings.json
@@ -206,14 +206,16 @@ $ devkit json minify appsettings.json
   `//` and `/* */` comments wherever whitespace may go, except between a name and its colon, and one trailing comma
   at the end of an object or array (`[1,,]` is still an error). The text may be UTF-8, with or without a byte-order
   mark, or UTF-16 or UTF-32 with one.
-- **`validate` reports what stops .NET from loading the file**, not only syntax errors. The top-level value must be
-  an object, and no key may be set twice. .NET flattens the file into keys such as `Logging:LogLevel:Default` (array
-  items become `:0`, `:1` and so on) and compares them ignoring case: objects named `Logging` and `logging` merge,
-  but a value set twice, in any spelling, fails with "A duplicate key '...' was found." So does
-  `{"a:b": 1, "a": {"b": 2}}`, where `a:b` is set twice. .NET stops at the first duplicate; devkit lists them all,
-  each with its line and the line that set the key first. A name or string with an escaped unpaired surrogate such
-  as `\ud800` is reported too, since .NET cannot read it. Each problem is a line on standard error, and the exit
-  code is 1.
+- **For `appsettings*.json`, `validate` reports what stops .NET from loading the file**, not only syntax errors
+  (`invalid configuration` rather than `invalid JSONC`). The top-level value must be an object, and no key may be set
+  twice. .NET flattens the file into keys such as `Logging:LogLevel:Default` (array items become `:0`, `:1` and so
+  on) and compares them ignoring case: objects named `Logging` and `logging` merge, but a value set twice, in any
+  spelling, fails with "A duplicate key '...' was found." So does `{"a:b": 1, "a": {"b": 2}}`, where `a:b` is set
+  twice. .NET stops at the first duplicate; devkit lists them all, each with its line and the line that set the key
+  first. A name or string with an escaped unpaired surrogate such as `\ud800` is reported too, since .NET cannot read
+  it. Each problem is a line on standard error, and the exit code is 1.
+- **Other JSONC files are checked for syntax only:** `launchSettings.json`, `*.jsonc` and anything read with
+  `--jsonc` may have any top-level value and keys that differ only in case, as a `tsconfig`-style file may.
 - **One deliberate difference:** bytes that are not valid UTF-8 (or not valid UTF-16 or UTF-32 after a byte-order
   mark) are an error. .NET would read them as `�` replacement characters and change the setting without a word.
 - **`format` keeps comments.** A comment at the end of a line stays at the end of that line, after the comma; any
@@ -341,7 +343,7 @@ $ devkit json diff a.json b.json --json
   }
 ]
 $ devkit json diff old.json broken.json
-error: broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end which is not supported in this mode. It is valid JSONC, though: --jsonc allows comments and trailing commas.
+error: broken.json: invalid JSON at line 1, position 16: The JSON array contains a trailing comma at the end. It is valid JSONC, though: --jsonc allows comments and trailing commas.
 ```
 
 - **What counts as equal:** whitespace and the order of an object's members never matter. Array items are compared by
@@ -815,7 +817,9 @@ the process: arguments, standard streams, files and exit codes. The two test pro
   of trusting the reimplementation, differential tests run .NET's own provider beside it on every file. `format`
   keeps comments with a small token-level formatter rather than `Utf8JsonWriter`, which can only write block comments
   on lines of their own; for a file without comments, its output is byte for byte what the JSON formatter writes,
-  which randomized tests check. `JsonConfigurationFile` lives in `DevKit.Core` so that later config commands reuse it.
+  which randomized tests check. The configuration rules apply to `appsettings*.json` only: JSONC is a syntax, and a
+  `*.jsonc` file for another tool need not follow .NET's key rules. `JsonConfigurationFile` lives in `DevKit.Core` so
+  that later config commands reuse it.
 - **Time zones without ICU.** The tool runs with invariant globalization, which keeps behaviour independent of the
   machine's culture and lets the Linux binaries run without libicu installed. Without ICU, though, .NET cannot
   translate between Windows and IANA time zone IDs, so `TimeZoneInfo` finds only Windows IDs on Windows and only
@@ -872,6 +876,8 @@ and macOS, `TZ` when it is set).
   slices, selector lists or functions.
 - `json format` does not keep blank lines, and writes the lines inside a multi-line block comment as they are, apart
   from moving them with the comment. Its output is always UTF-8.
+- `json validate` checks .NET's configuration rules (duplicate keys, an object at the top level) only in files named
+  `appsettings*.json`; another file that an app loads with `AddJsonFile` is checked as JSONC syntax.
 - `json diff` compares arrays by index; it does not detect items that were moved or inserted. It rejects objects that
   repeat a property name and strings with an unpaired surrogate escape, which `json validate` accepts for strict
   JSON. It compares property names exactly, also in JSONC files, although .NET configuration treats `Logging` and

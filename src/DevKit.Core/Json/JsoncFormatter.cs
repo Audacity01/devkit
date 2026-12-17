@@ -49,7 +49,7 @@ internal sealed class JsoncFormatter
     }
 
     /// <summary>Writes <paramref name="json"/> (UTF-8 JSONC) to <paramref name="output"/>, indented and with its comments.</summary>
-    /// <exception cref="InvalidOperationException">A string has an unpaired surrogate escape such as <c>\uD800</c>.</exception>
+    /// <exception cref="FormatException">A string has an unpaired surrogate escape such as <c>\uD800</c>.</exception>
     public static void WriteIndented(ReadOnlySpan<byte> json, ArrayBufferWriter<byte> output, int indentSize)
     {
         // Strings and property names go through a Utf8JsonWriter, so they are escaped exactly as JsonDocument writes them.
@@ -84,8 +84,8 @@ internal sealed class JsoncFormatter
         var text = reader.ValueSpan; // without the // or /* */
         var gap = json[_previousEnd..start];
         var sameLine = _started && gap.IndexOfAny((byte)'\n', (byte)'\r') < 0;
-        var column = start - (json[..start].LastIndexOfAny((byte)'\n', (byte)'\r') + 1);
-        _pending.Add(new Comment(text.ToArray(), isLine, sameLine, column));
+        var lineStart = json[..start].LastIndexOfAny((byte)'\n', (byte)'\r') + 1;
+        _pending.Add(new Comment(text.ToArray(), isLine, sameLine, json[lineStart..start].ToArray()));
 
         _previousEnd = start + 2 + text.Length + (isLine ? 0 : 2);
         _started = true;
@@ -194,9 +194,9 @@ internal sealed class JsoncFormatter
         {
             if (reader.ValueIsEscaped)
             {
-                // Unescaped text is never longer than escaped text. CopyString throws on an unpaired surrogate escape.
+                // Unescaped text is never longer than escaped text.
                 rented = ArrayPool<byte>.Shared.Rent(value.Length);
-                value = rented.AsSpan(0, reader.CopyString(rented));
+                value = rented.AsSpan(0, CopyString(ref reader, rented));
             }
 
             _scratch.ResetWrittenCount();
@@ -214,6 +214,19 @@ internal sealed class JsoncFormatter
         }
     }
 
+    private static int CopyString(ref Utf8JsonReader reader, byte[] destination)
+    {
+        try
+        {
+            return reader.CopyString(destination);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The parser accepts an escaped lone surrogate such as "\uD800" but cannot turn it into text.
+            throw new FormatException(JsonTools.UnpairedSurrogateMessage, ex);
+        }
+    }
+
     private void WritePendingComments()
     {
         foreach (var comment in _pending)
@@ -221,12 +234,12 @@ internal sealed class JsoncFormatter
             if (comment.SameLine && !_lineEndsInLineComment && _output.WrittenCount > 0)
             {
                 WriteByte((byte)' ');
-                WriteComment(comment, shift: 0);
+                WriteComment(comment, indentation: null);
             }
             else
             {
                 NewLine(_containers.Count);
-                WriteComment(comment, shift: (_containers.Count * _indentSize) - comment.Column);
+                WriteComment(comment, indentation: _containers.Count * _indentSize);
             }
 
             _lineEndsInLineComment = comment.IsLine;
@@ -239,7 +252,8 @@ internal sealed class JsoncFormatter
         _pending.Clear();
     }
 
-    private void WriteComment(Comment comment, int shift)
+    /// <summary>Writes a comment; <paramref name="indentation"/> is set when it starts its own line there.</summary>
+    private void WriteComment(Comment comment, int? indentation)
     {
         if (comment.IsLine)
         {
@@ -258,7 +272,10 @@ internal sealed class JsoncFormatter
             if (!first)
             {
                 WriteByte((byte)'\n');
-                line = Shift(line, shift, isLast: end < 0);
+                if (indentation is { } to)
+                {
+                    line = Reindent(line, comment.Indentation, to, isLast: end < 0);
+                }
             }
 
             WriteBytes(line);
@@ -276,19 +293,31 @@ internal sealed class JsoncFormatter
     }
 
     /// <summary>
-    /// Moves a later line of a block comment right (adding spaces) or left (removing leading blanks only). A blank
-    /// line stays empty, except the last, where the closing <c>*/</c> goes.
+    /// Writes the indentation of a later line of a block comment that moved from <paramref name="from"/> (the blanks
+    /// before the comment on its line in the input) to <paramref name="to"/> spaces, and returns the rest of the line,
+    /// so that the comment keeps its shape. With spaces only, the line moves by as many columns as the comment did,
+    /// but not past the left margin; a line that starts with the comment's own blanks, tabs included, gets the new
+    /// indentation in their place; any other line is kept as written. A blank line is kept too, except the last,
+    /// where the closing <c>*/</c> goes.
     /// </summary>
-    private ReadOnlySpan<byte> Shift(ReadOnlySpan<byte> line, int shift, bool isLast)
+    private ReadOnlySpan<byte> Reindent(ReadOnlySpan<byte> line, ReadOnlySpan<byte> from, int to, bool isLast)
     {
-        if (shift > 0 && (isLast || line.TrimStart(" \t"u8).Length > 0))
+        var lead = line.Length - line.TrimStart(" \t"u8).Length;
+        if (lead == line.Length && !isLast)
         {
-            WriteSpaces(shift);
+            return line;
         }
-        else if (shift < 0)
+
+        if (line[..lead].IndexOfAnyExcept((byte)' ') < 0 && from.IndexOfAnyExcept((byte)' ') < 0)
         {
-            var blanks = line.Length - line.TrimStart(" \t"u8).Length;
-            line = line[Math.Min(blanks, -shift)..];
+            WriteSpaces(Math.Max(0, lead + to - from.Length));
+            return line[lead..];
+        }
+
+        if (line.StartsWith(from))
+        {
+            WriteSpaces(to);
+            return line[from.Length..];
         }
 
         return line;
@@ -333,6 +362,6 @@ internal sealed class JsoncFormatter
     /// <param name="Text">The comment without its delimiters.</param>
     /// <param name="IsLine">Whether it is a <c>//</c> comment rather than a <c>/* */</c> one.</param>
     /// <param name="SameLine">Whether it starts on the line where the previous token or comment ends.</param>
-    /// <param name="Column">The byte column where it starts in the input.</param>
-    private sealed record Comment(byte[] Text, bool IsLine, bool SameLine, int Column);
+    /// <param name="Indentation">What comes before it on its line in the input: blanks, for a comment on a line of its own.</param>
+    private sealed record Comment(byte[] Text, bool IsLine, bool SameLine, byte[] Indentation);
 }
