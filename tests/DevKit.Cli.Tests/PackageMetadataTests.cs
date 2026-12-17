@@ -127,6 +127,8 @@ public sealed partial class PackageMetadataTests
     [Theory]
     [InlineData("README.md")]
     [InlineData("src/DevKit.Cli/PACKAGE.md")]
+    [InlineData("docs/commands.md")]
+    [InlineData("llms.txt")]
     public void The_docs_install_devkit_cli(string file)
     {
         var text = File.ReadAllText(Path.Combine(s_root, file));
@@ -144,6 +146,12 @@ public sealed partial class PackageMetadataTests
     [InlineData("src/DevKit.Cli/PACKAGE.md")]
     [InlineData("CHANGELOG.md")]
     [InlineData(".github/workflows/release.yml")]
+    [InlineData("llms.txt")]
+    [InlineData("docs/ci.md")]
+    [InlineData("docs/commands.md")]
+    [InlineData("docs/config-check.md")]
+    [InlineData("docs/config-substitute.md")]
+    [InlineData("docs/migrate-from-variable-substitution.md")]
     public void The_docs_pass_devkit_arguments_to_dnx_after_a_double_dash(string file)
     {
         var text = File.ReadAllText(Path.Combine(s_root, file));

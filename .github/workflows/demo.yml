@@ -1,0 +1,49 @@
+name: Demo GIF
+
+# Records docs/demo/demo.gif from docs/demo/demo.tape with VHS, using a native binary built from the same commit, so
+# a change to the demo can be checked and the new GIF downloaded from the run's artifacts. It never commits the GIF:
+# whoever changes the demo reviews the recording and commits it.
+on:
+  pull_request:
+    paths:
+      - docs/demo/**
+      - .github/workflows/demo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  render:
+    name: Render the demo GIF
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish a native binary
+        run: dotnet publish src/DevKit.Cli -c Release -r linux-x64 -p:PublishAot=true -o publish
+
+      - name: Record the GIF (fails if it is 1 MB or larger)
+        run: bash docs/demo/render.sh publish/devkit
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: demo-gif
+          path: docs/demo/demo.gif
+          if-no-files-found: error

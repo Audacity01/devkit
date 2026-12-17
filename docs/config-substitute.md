@@ -71,7 +71,7 @@ Replacing `microsoft/variable-substitution` changes the step, not the variables:
     Logging.LogLevel.Default: Warning
 
 # After (devkit needs the .NET 10 SDK or newer: actions/setup-dotnet with dotnet-version: 10.0.x)
-- run: dnx devkit-cli -- config substitute --files 'publish/appsettings.json'
+- run: dnx devkit-cli -- config substitute --files "publish/appsettings.json"
   env:
     ConnectionStrings.Default: ${{ secrets.DB_CONNECTION }}
     Logging.LogLevel.Default: Warning
@@ -84,7 +84,7 @@ as they are; in a shell script, where `export` only takes names without dots, us
 ### Azure Pipelines
 
 ```yaml
-- script: dnx devkit-cli -- config substitute --files '$(Build.ArtifactStagingDirectory)/publish/appsettings.json'
+- script: dnx devkit-cli -- config substitute --files "$(Build.ArtifactStagingDirectory)/publish/appsettings.json"
   env:
     ConnectionStrings__Default: $(DbConnection)   # secret variables reach a script only when mapped here
     Logging__LogLevel__Default: Warning
@@ -92,14 +92,15 @@ as they are; in a shell script, where `export` only takes names without dots, us
 
 Azure Pipelines exposes ordinary pipeline variables to scripts in upper case with `.` turned into `_`
 (`CONNECTIONSTRINGS_DEFAULT`), which matches no key: list the variables to substitute under `env:` with the key's
-spelling, as above.
+spelling, as above. Keep the path in double quotes: on Windows agents `script:` runs in cmd.exe, where single quotes
+are ordinary characters and would become part of the path.
 
 ### GitLab CI
 
 ```yaml
 deploy:
   script:
-    - dnx devkit-cli -- config substitute --files 'publish/appsettings.json'
+    - dnx devkit-cli -- config substitute --files "publish/appsettings.json"
 ```
 
 Define `ConnectionStrings__Default` as a CI/CD variable in the project settings, or under `variables:`. GitLab variable
@@ -198,7 +199,7 @@ environment and checks that no part of it reaches standard output or standard er
 | Values in the log | Each substituted value is logged (GitHub masks only the values it knows are secrets) | Never logged |
 | Names | `.` only | `.`, `__` and `:` |
 | Numbers | JavaScript's `Number()`: an empty value becomes `0`, `0x10` becomes `16`, `Infinity` becomes `null`, and large integers are rounded | JSON numbers as written; anything else becomes a string |
-| Trailing commas | Parse error | Accepted, as .NET accepts them |
+| Trailing commas | A parse error in a file with comments; a file without comments is read as YAML and, when a key matches, written back as YAML | Accepted, as .NET accepts them |
 | A pattern that matches no file | Logged as an error; the run goes on | Fails the run before any file is written |
 | An invalid file among several | Files before it are already written | No file is written |
 | XML and YAML | Supported | Refused, with exit code 2 ([#16](https://github.com/Audacity01/devkit/issues/16), [#17](https://github.com/Audacity01/devkit/issues/17)) |

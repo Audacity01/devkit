@@ -1,40 +1,79 @@
 # DevKit
 
-A cross-platform CLI for config files such as `appsettings.json` in CI pipelines, installed as `devkit`: substitute
-environment variables and secrets into existing keys (the rules of `microsoft/variable-substitution`, with comments
-kept and values never printed), validate, format, query and compare JSON, and find and replace across files, with the
-same behaviour and exit codes on Windows, Linux and macOS runners. Supporting commands cover CSV, Base64, checksums,
-HMACs, URLs, JWTs, UUIDs and times.
+**devkit is the .NET-aware way to check and patch `appsettings.json` and other config files in CI.** It understands
+comments, `:` and `__` keys, environment overrides and secrets, and it behaves the same on Windows, Linux and macOS
+runners. The package is `devkit-cli` and the command is `devkit`.
 
-```bash
-dotnet tool install -g devkit-cli     # a global tool: run devkit
-dnx devkit-cli -- --help              # run without installing (.NET 10 SDK or newer)
-dotnet tool install devkit-cli        # into a local tool manifest: run dotnet devkit
-```
+- **`devkit config check`**, on every pull request: parses JSONC exactly as .NET does, finds keys set twice in any
+  spelling and, with `--env-layers`, keys in `appsettings.{Environment}.json` that `appsettings.json` lacks, such as a
+  misspelt override. Problems become GitHub Actions annotations or Azure Pipelines errors. No value is ever printed.
+- **`devkit config substitute`**, at deploy time: sets existing keys from environment variables such as
+  `ConnectionStrings__Default`, with the rules of `microsoft/variable-substitution`. Comments and formatting stay,
+  every file is checked before any is written, and no value is ever printed.
+
+## Install
+
+| Way | How |
+|---|---|
+| Global tool | `dotnet tool install -g devkit-cli`, then `devkit ...` |
+| Without installing (.NET 10 SDK or newer) | `dnx devkit-cli -- ...`; `dnx devkit-cli@<version> -- ...` pins a version |
+| Local tool manifest, pinned per repository | `dotnet tool install devkit-cli` once; then `dotnet tool restore` and `dotnet devkit ...` |
+| Native binaries, no .NET needed | `win-x64`, `linux-x64` and `osx-arm64` on the [releases page](https://github.com/Audacity01/devkit/releases), with `SHA256SUMS` |
 
 Up to v1.2.0 this package was published as `Audacity01.DevKit`, which is deprecated. Both install a `devkit` command,
 so run `dotnet tool uninstall -g Audacity01.DevKit` before installing `devkit-cli`.
 
+## Use in CI
+
+GitHub Actions (problems become annotations on the pull request):
+
+```yaml
+- uses: actions/setup-dotnet@v6
+  with:
+    dotnet-version: 10.0.x
+- run: dnx devkit-cli -- config check "**/appsettings*.json" --gitignore --env-layers --format github
+- run: dnx devkit-cli -- config substitute --files "publish/appsettings.json"
+  env:
+    ConnectionStrings__Default: ${{ secrets.DB_CONNECTION }}
+```
+
+Azure Pipelines (problems become `##vso[task.logissue]` errors with file and line):
+
+```yaml
+- script: dnx devkit-cli -- config check "**/appsettings*.json" --gitignore --env-layers --format azure-pipelines
+```
+
+GitLab CI, with the `mcr.microsoft.com/dotnet/sdk:10.0` image:
+
+```yaml
+script:
+  - dnx devkit-cli -- config check "**/appsettings*.json" --gitignore --env-layers
+```
+
+The [CI recipes](https://github.com/Audacity01/devkit/blob/main/docs/ci.md) have whole workflows, and the
+[migration guide](https://github.com/Audacity01/devkit/blob/main/docs/migrate-from-variable-substitution.md) covers
+moving from `microsoft/variable-substitution`.
+
+## All commands
+
 | Command | What it does |
 |---|---|
-| `devkit config check <patterns...>` | Check `appsettings*.json` and other JSON config files as .NET reads them (comments, keys set twice in any spelling and, with `--env-layers`, environment overrides that `appsettings.json` does not have); report file, line and column as text, JSON, GitHub Actions annotations (`--format github`) or Azure Pipelines logging commands (`--format azure-pipelines`). Values are never printed |
-| `devkit config substitute --files <globs>` | Set existing keys in JSON and JSONC files from environment variables such as `ConnectionStrings__Default` or `Logging.LogLevel.Default`, as `microsoft/variable-substitution` does for JSON. Comments and formatting stay, no key is added, values are never printed, and every file is checked before any is written; `--dry-run` lists the keys |
-| `devkit json format\|minify\|validate\|query\|diff` | Pretty-print, minify or validate JSON (`format --check` checks the formatting without writing), select values with a JSONPath such as `$.items[*].id`, or compare two documents ignoring formatting and key order; non-ASCII text is kept readable. `appsettings*.json`, `launchSettings.json` and `*.jsonc` (or any file, with `--jsonc`) are read as .NET reads them, comments and trailing commas included, and `validate` reports the duplicate keys that would stop the app from starting |
+| `devkit config check <patterns...>` | Check `appsettings*.json` and other JSON config files as .NET reads them; report file, line and column as text, JSON, GitHub Actions annotations or Azure Pipelines logging commands |
+| `devkit config substitute --files <globs>` | Set existing keys in JSON and JSONC files from environment variables; `--dry-run` lists the keys |
+| `devkit json format\|minify\|validate\|query\|diff` | Pretty-print, minify or validate JSON (`format --check` checks the formatting), select values with a JSONPath, or compare two documents; `appsettings*.json`, `launchSettings.json` and `*.jsonc` are read as .NET reads them |
 | `devkit csv to-json\|from-json\|stats` | Convert between RFC 4180 CSV and JSON; per-column statistics |
 | `devkit base64 encode\|decode` | Streaming Base64 for files of any size, or base64url with `--url` |
-| `devkit hash compute\|verify\|compare` | SHA-256 (and others) checksums in `sha256sum` format |
-| `devkit hash hmac` | HMAC-SHA256/384/512 with the key from an environment variable or file; constant-time `--verify` for webhook signatures |
+| `devkit hash compute\|verify\|compare\|hmac` | SHA-256 (and others) checksums in `sha256sum` format; HMACs with constant-time `--verify` for webhook signatures |
 | `devkit url encode\|decode\|parse\|build` | Percent-encoding, URL parsing and query building |
-| `devkit jwt decode` | Show a JWT's header, payload and `iat`/`nbf`/`exp` times; does not verify the signature |
-| `devkit uuid` | Random (version 4) or time-ordered (version 7) UUIDs, up to 10,000 at a time |
-| `devkit time` | A Unix timestamp (s or ms), an ISO 8601 time or now, in UTC, any IANA or Windows time zone, and relative to now |
-| `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply`; `--gitignore` skips ignored files |
+| `devkit jwt decode` | Show a JWT's header, payload and times; does not verify the signature |
+| `devkit uuid` | Random (version 4) or time-ordered (version 7) UUIDs |
+| `devkit time` | A Unix timestamp, an ISO 8601 time or now, in UTC, any IANA or Windows time zone, and relative to now |
+| `devkit replace` | Find and replace in stdin, a file or a directory tree; a dry run unless `--apply` |
 
-In CI: `dnx devkit-cli -- config check "**/appsettings*.json" --gitignore --env-layers --format github` annotates the pull request.
+Every command exits with 0 (ok), 1 (a problem found, invalid data, no match or documents that differ), 2 (usage
+error) or 3 (I/O error, or a pattern that matches no file).
 
-Commands that take one input read standard input when it is omitted or `-`, and write standard output unless `-o` is
-given. Every command exits with 0 (ok), 1 (invalid data, a failed check, no match or documents that differ), 2 (usage
-error) or 3 (I/O error).
-
-Documentation, examples and source: <https://github.com/Audacity01/devkit>. MIT licensed; the time zone ID mapping
-is derived from the Unicode CLDR under the Unicode License v3 (see `THIRD-PARTY-NOTICES.md` in the package).
+Documentation and source: <https://github.com/Audacity01/devkit> (the
+[command reference](https://github.com/Audacity01/devkit/blob/main/docs/commands.md) has every option). MIT licensed;
+the time zone ID mapping is derived from the Unicode CLDR under the Unicode License v3 (see `THIRD-PARTY-NOTICES.md`
+in the package).

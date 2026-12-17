@@ -46,7 +46,9 @@ The connection string's password appears nowhere in the output, in any format.
 Run the check from the repository root, the default working directory on every CI system below, so that the paths it
 reports are the repository's and annotations land on the right files. Double quotes keep the globs away from bash,
 PowerShell and cmd.exe alike. `dnx devkit-cli@<version> -- ...` pins a version, as a local tool manifest does
-(`dotnet tool restore`, then `dotnet devkit config check ...`).
+(`dotnet tool restore`, then `dotnet devkit config check ...`). Every pattern must match a file, so leave out
+`"**/launchSettings.json"` in a repository that has none (or ignores them). [ci.md](ci.md) has whole workflows and
+more about each CI system.
 
 ### GitHub Actions
 
@@ -103,7 +105,7 @@ GitLab shows the text report in the job log, and the job fails on any problem.
 | `env-key-not-in-base` | With `--env-layers`: an `appsettings.{Environment}.json` sets a key that the `appsettings.json` beside it does not have |
 
 - **`appsettings*.json` files** are checked as .NET loads configuration, exactly as `json validate` checks them (see
-  [JSON with comments](../README.md#json-with-comments-jsonc)): as JSONC, flattened into keys such as
+  [JSON with comments](commands.md#json-with-comments-jsonc)): as JSONC, flattened into keys such as
   `Logging:LogLevel:Default` (array items become `:0`, `:1` and so on) and compared ignoring case. Objects named
   `Logging` and `logging` merge, but a value set twice in any spelling is a duplicate, and so is `{"a:b": 1, "a": {"b":
   2}}`. .NET stops at the first duplicate; the check lists them all, each with the line that set the key first.
@@ -149,7 +151,7 @@ the Razor Pages (`webapp`) templates set in `appsettings.Development.json` only.
   unless the pattern names one before its first wildcard, as in `src/Api/bin/**/appsettings.json`. Links to
   directories are not followed.
 - `--gitignore` also skips what `.gitignore` files exclude, with the same rules as `replace --gitignore` (see
-  [Find and replace](../README.md#find-and-replace)). A path without wildcards is always checked.
+  [Find and replace](commands.md#find-and-replace)). A path without wildcards is always checked.
 - A path that does not exist, or a glob that matches no file, fails the run (exit code 3) before anything is checked,
   as in `config substitute`: in CI, a wrong path is more likely than nothing to check. A directory given as a path is a
   usage error (exit code 2) that suggests a glob.
