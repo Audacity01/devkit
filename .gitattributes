@@ -11,3 +11,6 @@
 *.gif binary
 *.ico binary
 *.nupkg binary
+
+# Test fixtures copied byte for byte from `dotnet new` output: keep their byte-order marks and line endings.
+tests/DevKit.Core.Tests/Json/Corpus/templates/** -text

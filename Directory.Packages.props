@@ -10,6 +10,13 @@
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
+    <!--
+      The reference for the JSONC differential tests: .NET's own JSON configuration parser. Its parser code is the same
+      in 10.0 and 11.0; stay on 10.0.x, because for net10.0 the 11.0 package also replaces the runtime's
+      System.Text.Json with the System.Text.Json 11 package, and both sides of the comparison must parse with the
+      System.Text.Json that the tool runs on.
+    -->
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
