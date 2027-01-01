@@ -5,6 +5,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- CI builds the Native AOT binary for every release target, linux-x64, win-x64 and osx-arm64, and runs the same smoke
+  test, `tests/smoke/native-aot.sh`, on each; before, it ran only the linux-x64 binary. Every action in the workflows
+  is pinned to a commit SHA, the one the 1.3.0-rc.1 release ran, so a moved tag cannot change what runs, and
+  Dependabot proposes a new action version only after it has been out for 7 days.
+
 ## [1.3.0-rc.1] - 2026-12-18
 
 ### Added
